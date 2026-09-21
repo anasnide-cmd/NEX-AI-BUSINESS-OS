@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.email == 'anasnide@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin')
+      );
+    }
+    
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    match /_connection_test_/{document} {
+      allow read: if true;
+    }
+    
+    match /businesses/{businessId} {
+      allow read: if true;
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    match /products/{productId} {
+      allow read: if true;
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    match /orders/{orderId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    match /customers/{customerId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    match /ai_chats/{chatId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    match /dlp_audit_logs/{logId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+    }
+    
+    match /payout_logs/{logId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId) || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow read, write: if request.auth != null;
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /founder_donations/{donationId} {
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    match /founder_fund_config/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow read, delete: if (resource != null && isOwner(resource.data.userId)) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId) || isAdmin();
+      allow update: if (resource != null && isOwner(resource.data.userId)) || isAdmin();
+    }
+
+    match /customer_subscriptions/{subscriptionId} {
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if (resource != null && isOwner(resource.data.userId)) || isAdmin();
+    }
+
+    match /paypal_events/{eventId} {
+      allow read: if request.auth != null;
+      allow write: if true;
+    }
+
+    match /storefront_visitors/{visitorId} {
+      allow read: if true;
+      allow create, update: if true;
+      allow delete: if request.auth != null;
+    }
+
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if isOwner(userId) || isAdmin();
+    }
+  }
+}

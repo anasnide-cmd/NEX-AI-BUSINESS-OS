@@ -1,0 +1,6 @@
+{
+  "name": "NEX",
+  "description": "AI Business Operating System",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "businesses": {
+      "type": "document",
+      "fields": {
+        "userId": "string",
+        "name": "string",
+        "type": "string",
+        "description": "string",
+        "website": "string",
+        "currency": "string",
+        "timezone": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "products": {
+      "type": "document",
+      "fields": {
+        "userId": "string",
+        "name": "string",
+        "sku": "string",
+        "price": "number",
+        "stock": "number",
+        "status": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "orders": {
+      "type": "document",
+      "fields": {
+        "userId": "string",
+        "orderNumber": "string",
+        "customerName": "string",
+        "total": "number",
+        "status": "string",
+        "date": "timestamp"
+      }
+    },
+    "customers": {
+      "type": "document",
+      "fields": {
+        "userId": "string",
+        "name": "string",
+        "email": "string",
+        "orders": "number",
+        "spent": "number",
+        "status": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "ai_chats": {
+      "type": "document",
+      "fields": {
+        "userId": "string",
+        "agentId": "string",
+        "messages": "array",
+        "createdAt": "timestamp"
+      }
+    },
+    "dlp_audit_logs": {
+      "type": "document",
+      "fields": {
+        "userId": "string",
+        "businessId": "string",
+        "source": "string",
+        "matchesCount": "number",
+        "detectedTypes": "array",
+        "timestamp": "timestamp"
+      }
+    },
+    "founder_donations": {
+      "type": "document",
+      "fields": {
+        "donorName": "string",
+        "donorEmail": "string",
+        "amount": "number",
+        "tier": "string",
+        "frequency": "string",
+        "message": "string",
+        "paymentMethod": "string",
+        "isPublic": "boolean",
+        "userId": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "subscriptions": {
+      "type": "document",
+      "fields": {
+        "userId": "string",
+        "businessId": "string",
+        "planId": "string",
+        "planName": "string",
+        "billingCycle": "string",
+        "amount": "number",
+        "currency": "string",
+        "status": "string",
+        "paypalSubscriptionId": "string",
+        "paypalPlanId": "string",
+        "paypalPayerEmail": "string",
+        "paypalPayerId": "string",
+        "nextBillingDate": "string",
+        "autoRenew": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "customer_subscriptions": {
+      "type": "document",
+      "fields": {
+        "businessId": "string",
+        "userId": "string",
+        "customerName": "string",
+        "customerEmail": "string",
+        "productName": "string",
+        "productId": "string",
+        "amount": "number",
+        "currency": "string",
+        "frequency": "string",
+        "status": "string",
+        "paypalSubscriptionId": "string",
+        "createdAt": "timestamp"
+      }
+    }
+  },
+  "firestore": {
+    "businesses": {
+      "$businessId": {
+        "entity": "businesses"
+      }
+    },
+    "products": {
+      "$productId": {
+        "entity": "products"
+      }
+    },
+    "orders": {
+      "$orderId": {
+        "entity": "orders"
+      }
+    },
+    "customers": {
+      "$customerId": {
+        "entity": "customers"
+      }
+    },
+    "ai_chats": {
+      "$chatId": {
+        "entity": "ai_chats"
+      }
+    },
+    "dlp_audit_logs": {
+      "$logId": {
+        "entity": "dlp_audit_logs"
+      }
+    },
+    "founder_donations": {
+      "$donationId": {
+        "entity": "founder_donations"
+      }
+    },
+    "subscriptions": {
+      "$subscriptionId": {
+        "entity": "subscriptions"
+      }
+    },
+    "customer_subscriptions": {
+      "$subscriptionId": {
+        "entity": "customer_subscriptions"
+      }
+    }
+  }
+}

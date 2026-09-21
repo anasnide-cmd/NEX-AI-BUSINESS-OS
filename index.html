@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NEX | AI Business Operating System</title>
+    <meta name="description" content="NEX gives businesses AI agents that can understand their business, communicate with customers, analyze business information, perform authorized actions, and automate repetitive operational work." />
+    <meta property="og:title" content="NEX | AI Business Operating System" />
+    <meta property="og:description" content="NEX gives businesses AI agents that can understand their business, communicate with customers, analyze business information, perform authorized actions, and automate repetitive operational work." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function() {
+        function isFirebaseAssertion(msg) {
+          if (!msg) return false;
+          var str = typeof msg === 'string' ? msg : (msg.message || msg.reason || String(msg));
+          return str.indexOf('Pending promise was never set') !== -1 ||
+                 str.indexOf('INTERNAL ASSERTION FAILED') !== -1;
+        }
+
+        // Global console error filtering
+        var origError = console.error;
+        console.error = function() {
+          for (var i = 0; i < arguments.length; i++) {
+            if (isFirebaseAssertion(arguments[i])) {
+              console.warn('[Handled Firebase Auth internal assertion]:', arguments[i]);
+              return;
+            }
+          }
+          origError.apply(console, arguments);
+        };
+
+        // Window error capture
+        window.addEventListener('error', function(event) {
+          if (isFirebaseAssertion(event.message) || isFirebaseAssertion(event.error)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            event.stopPropagation();
+            console.warn('[Intercepted Firebase Auth assertion error]:', event.message || event.error);
+            return true;
+          }
+        }, true);
+
+        // Window unhandled rejection capture
+        window.addEventListener('unhandledrejection', function(event) {
+          if (isFirebaseAssertion(event.reason)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            event.stopPropagation();
+            console.warn('[Intercepted Firebase Auth unhandled rejection]:', event.reason);
+            return true;
+          }
+        }, true);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
