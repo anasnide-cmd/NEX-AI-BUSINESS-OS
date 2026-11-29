@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { runAutomationsFor } from '@/services/automations';
 
 export default function CustomersPage() {
   const { user, business } = useAuth();
@@ -46,7 +47,7 @@ export default function CustomersPage() {
     if (!business?.id || !user) return;
     setSubmitting(true);
     try {
-      await addDoc(collection(db, 'customers'), {
+      const customerRef = await addDoc(collection(db, 'customers'), {
         businessId: business.id,
         userId: user.uid,
         name: formData.name,
@@ -56,6 +57,13 @@ export default function CustomersPage() {
         spent: 0,
         lastActive: new Date().toLocaleDateString(),
         createdAt: serverTimestamp()
+      });
+      // Runs in the background; automation errors never block saving the customer.
+      runAutomationsFor('new_customer', {
+        businessId: business.id,
+        userId: user.uid,
+        storeName: business.name,
+        customer: { id: customerRef.id, name: formData.name, email: formData.email, phone: formData.phone, spent: 0 }
       });
       setIsAdding(false);
       setFormData({ name: '', email: '', phone: '' });
