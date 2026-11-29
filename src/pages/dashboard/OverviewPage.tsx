@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { Link } from 'react-router-dom';
+import { countsAsRevenue } from '@/lib/orders';
 
 export default function OverviewPage() {
   const { user, business, businessLoading } = useAuth();
@@ -72,8 +73,9 @@ export default function OverviewPage() {
       try {
         const ordersQ = query(collection(db, 'orders'), where('userId', '==', user.uid));
         const ordersSnap = await getDocs(ordersQ);
-        orderCount = ordersSnap.size;
-        ordersSnap.docs.forEach(doc => {
+        const paidOrders = ordersSnap.docs.filter(doc => countsAsRevenue(doc.data()));
+        orderCount = paidOrders.length;
+        paidOrders.forEach(doc => {
           const data = doc.data();
           rev += Number(data.total) || 0;
         });
