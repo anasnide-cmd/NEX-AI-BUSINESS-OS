@@ -75,7 +75,7 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     hoursEnabled: true,
     businessHours: 'Mon - Sun: 10:00 AM - 9:00 PM',
     address: 'Mid Valley Megamall, Lot G-042, Kuala Lumpur',
-    whatsappPhone: '+60123456789',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   },
   fnb: {
@@ -118,7 +118,7 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     hoursEnabled: true,
     businessHours: 'Open Daily: 11:00 AM - 10:30 PM',
     address: 'No. 18, Jalan Telawi 3, Bangsar, 59100 Kuala Lumpur',
-    whatsappPhone: '+60198765432',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   },
   tech: {
@@ -161,7 +161,7 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     hoursEnabled: true,
     businessHours: 'Mon - Sat: 9:00 AM - 7:00 PM',
     address: 'Plaza Low Yat, Level 2-015, Bukit Bintang, Kuala Lumpur',
-    whatsappPhone: '+601122334455',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   },
   beauty: {
@@ -204,7 +204,7 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     hoursEnabled: true,
     businessHours: 'Mon - Sun: 10:00 AM - 8:00 PM',
     address: 'Mont Kiara Shoppes, Lot 12-A, Kuala Lumpur',
-    whatsappPhone: '+60133445566',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   },
   services: {
@@ -247,7 +247,7 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     hoursEnabled: true,
     businessHours: 'Mon - Fri: 8:30 AM - 6:00 PM',
     address: 'KLCC Tower 2, Level 34, Persiaran Petronas, Kuala Lumpur',
-    whatsappPhone: '+60177889900',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   },
   handmade: {
@@ -290,7 +290,7 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     hoursEnabled: true,
     businessHours: 'Tue - Sun: 10:00 AM - 7:00 PM',
     address: 'Publika Shopping Gallery, Lot 18-B, Solaris Dutamas, Kuala Lumpur',
-    whatsappPhone: '+60166778899',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   },
   wholesale: {
@@ -333,7 +333,7 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     hoursEnabled: true,
     businessHours: 'Mon - Fri: 8:00 AM - 5:30 PM',
     address: 'Shah Alam Industrial Park, Section 16, 40200 Shah Alam, Selangor',
-    whatsappPhone: '+60144556677',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   }
 };

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { storeWhatsAppDigits } from '@/lib/whatsapp';
 import { 
   Store, Save, Layout, Palette, Type, Loader2, ExternalLink, Monitor, Smartphone, 
   Sparkles, Clock, MessageSquare, HelpCircle, Tag, Award, Star, Phone, MapPin, 
@@ -147,7 +148,7 @@ export default function StorefrontBuilderPage() {
         hoursEnabled: storedConfig.hoursEnabled ?? true,
         businessHours: storedConfig.businessHours || 'Mon - Sun: 9:00 AM - 9:00 PM',
         address: storedConfig.address || 'Kuala Lumpur, Malaysia',
-        whatsappPhone: storedConfig.whatsappPhone || '+60123456789',
+        whatsappPhone: storeWhatsAppDigits(storedConfig.whatsappPhone) ? storedConfig.whatsappPhone : '',
         aiWidgetEnabled: storedConfig.aiWidgetEnabled ?? true
       });
     }
@@ -182,7 +183,7 @@ export default function StorefrontBuilderPage() {
     setConfig({
       ...preset,
       // Retain business custom address/phone if present
-      whatsappPhone: config.whatsappPhone || preset.whatsappPhone,
+      whatsappPhone: config.whatsappPhone,
       address: config.address || preset.address,
     });
 
@@ -1092,7 +1093,7 @@ export default function StorefrontBuilderPage() {
                     <Input 
                       value={config.whatsappPhone}
                       onChange={(e) => setConfig({ ...config, whatsappPhone: e.target.value })}
-                      placeholder="+60123456789"
+                      placeholder="e.g. +60 12-345 6789"
                       className="text-xs font-mono"
                     />
                     <p className="text-[10px] text-zinc-400 mt-0.5">Shoppers can click "Buy via WhatsApp" to instantly send order details to your phone.</p>

@@ -87,7 +87,7 @@ export default function FounderFundPage() {
   const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
   const [likedDonationIds, setLikedDonationIds] = useState<string[]>([]);
 
-  const isFounder = user?.email === FOUNDER_ADMIN_EMAIL || isAdmin;
+  const isFounder = isAdmin;
 
   // Initialize data
   useEffect(() => {

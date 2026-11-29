@@ -129,9 +129,11 @@ export const StorefrontCheckout: React.FC<StorefrontCheckoutProps> = ({ business
           Thank you, {form.name.split(' ')[0]}. Your order for {quantity}× <strong>{product.name}</strong> (RM {total.toFixed(2)}) is confirmed.
         </p>
         <p className="text-[11px] font-mono text-emerald-800">Order ID: {paidOrderId}</p>
-        <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-emerald-700 underline">
-          <Phone className="w-3 h-3" /> Message the store about delivery
-        </a>
+        {whatsappLink && (
+          <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-emerald-700 underline">
+            <Phone className="w-3 h-3" /> Message the store about delivery
+          </a>
+        )}
       </div>
     );
   }
@@ -194,14 +196,18 @@ export const StorefrontCheckout: React.FC<StorefrontCheckoutProps> = ({ business
         </p>
       )}
 
-      <div className="flex items-center gap-2 text-[10px] text-zinc-400">
-        <div className="flex-1 border-t border-zinc-100" /> or <div className="flex-1 border-t border-zinc-100" />
-      </div>
-      <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="block">
-        <Button type="button" variant="outline" className="w-full gap-2 text-emerald-700 border-emerald-200 font-semibold">
-          <Phone className="w-4 h-4" /> Order via WhatsApp
-        </Button>
-      </a>
+      {whatsappLink && (
+        <>
+          <div className="flex items-center gap-2 text-[10px] text-zinc-400">
+            <div className="flex-1 border-t border-zinc-100" /> or <div className="flex-1 border-t border-zinc-100" />
+          </div>
+          <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="block">
+            <Button type="button" variant="outline" className="w-full gap-2 text-emerald-700 border-emerald-200 font-semibold">
+              <Phone className="w-4 h-4" /> Order via WhatsApp
+            </Button>
+          </a>
+        </>
+      )}
       <p className="text-[10px] text-zinc-500 text-center flex items-center justify-center gap-1">
         <ShieldCheck className="w-3 h-3 text-emerald-600" /> Pay securely with PayPal or card.
       </p>
