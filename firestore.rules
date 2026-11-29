@@ -89,10 +89,23 @@ service cloud.firestore {
         && request.resource.data.amount <= 1000000
         && request.resource.data.donorName is string
         && request.resource.data.donorName.size() <= 100
+        && !('donorEmail' in request.resource.data)
         && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 2000))
         && (!('likes' in request.resource.data) || request.resource.data.likes <= 1)
         && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAdmin();
+    }
+
+    // Private donor emails, kept apart from the public donations list. Anyone can add the
+    // email for a pledge they just made; only admins can read them.
+    match /founder_donation_contacts/{donationId} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['donationId', 'email', 'createdAt'])
+        && request.resource.data.donationId == donationId
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 254
+        && exists(/databases/$(database)/documents/founder_donations/$(donationId));
+      allow update: if isAdmin();
     }
 
     match /founder_fund_config/{configId} {

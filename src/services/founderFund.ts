@@ -248,13 +248,32 @@ export async function fetchFounderDonations(): Promise<FounderDonation[]> {
   }
 }
 
+// Firestore rejects fields whose value is undefined, so drop them before writing.
+function withoutUndefined<T extends Record<string, any>>(obj: T): Partial<T> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
 export async function submitFounderDonation(donation: Omit<FounderDonation, 'id'>): Promise<FounderDonation> {
+  // The donations collection is public, so the donor's email is kept out of it and stored
+  // in founder_donation_contacts, which only admins can read.
+  const { donorEmail, ...publicFields } = donation;
   try {
     const colRef = collection(db, 'founder_donations');
-    const docRef = await addDoc(colRef, {
-      ...donation,
+    const docRef = await addDoc(colRef, withoutUndefined({
+      ...publicFields,
       createdAt: new Date().toISOString()
-    });
+    }));
+    if (donorEmail) {
+      try {
+        await setDoc(doc(db, 'founder_donation_contacts', docRef.id), {
+          donationId: docRef.id,
+          email: donorEmail,
+          createdAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn("Could not save the donor's contact email:", err);
+      }
+    }
     return {
       id: docRef.id,
       ...donation
@@ -267,6 +286,24 @@ export async function submitFounderDonation(donation: Omit<FounderDonation, 'id'
       createdAt: new Date().toISOString()
     };
     return localDonation;
+  }
+}
+
+/**
+ * Admin only: donor emails, keyed by donation id.
+ */
+export async function fetchDonorContacts(): Promise<Record<string, string>> {
+  try {
+    const snapshot = await getDocs(collection(db, 'founder_donation_contacts'));
+    const contacts: Record<string, string> = {};
+    snapshot.docs.forEach(d => {
+      const data = d.data();
+      if (data.email) contacts[d.id] = data.email;
+    });
+    return contacts;
+  } catch (err) {
+    console.warn("Could not fetch donor contacts:", err);
+    return {};
   }
 }
 
