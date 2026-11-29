@@ -252,7 +252,7 @@ export default function SettingsPage() {
                 <Sun className="w-4 h-4" />
               </div>
               {theme === 'light' && (
-                <span className="text-[10px] font-bold text-white bg-zinc-900 px-2 py-0.5 rounded-full">Selected</span>
+                <span className="text-xs font-bold text-white bg-zinc-900 px-2 py-0.5 rounded-full">Selected</span>
               )}
             </div>
             <div>
@@ -276,7 +276,7 @@ export default function SettingsPage() {
                 <Moon className="w-4 h-4" />
               </div>
               {theme === 'dark' && (
-                <span className="text-[10px] font-bold text-zinc-900 bg-white px-2 py-0.5 rounded-full">Selected</span>
+                <span className="text-xs font-bold text-zinc-900 bg-white px-2 py-0.5 rounded-full">Selected</span>
               )}
             </div>
             <div>
@@ -300,7 +300,7 @@ export default function SettingsPage() {
                 <Monitor className="w-4 h-4" />
               </div>
               {theme === 'system' && (
-                <span className="text-[10px] font-bold text-white bg-zinc-900 dark:bg-indigo-600 px-2 py-0.5 rounded-full">Auto</span>
+                <span className="text-xs font-bold text-white bg-zinc-900 dark:bg-indigo-600 px-2 py-0.5 rounded-full">Auto</span>
               )}
             </div>
             <div>
@@ -475,7 +475,7 @@ export default function SettingsPage() {
                 <label className="flex items-center justify-between p-2.5 rounded-lg border border-zinc-100 hover:bg-zinc-50 cursor-pointer text-xs">
                   <div>
                     <span className="font-medium text-zinc-900 block">Credit Card Numbers</span>
-                    <span className="text-zinc-500 text-[11px]">Redacts 13 to 19 digit Visa, MasterCard, Amex patterns</span>
+                    <span className="text-zinc-500 text-xs">Redacts 13 to 19 digit Visa, MasterCard, Amex patterns</span>
                   </div>
                   <input
                     type="checkbox"
@@ -488,7 +488,7 @@ export default function SettingsPage() {
                 <label className="flex items-center justify-between p-2.5 rounded-lg border border-zinc-100 hover:bg-zinc-50 cursor-pointer text-xs">
                   <div>
                     <span className="font-medium text-zinc-900 block">National ID / MyKad / SSN</span>
-                    <span className="text-zinc-500 text-[11px]">Redacts identity numbers (e.g. 900101-14-5566)</span>
+                    <span className="text-zinc-500 text-xs">Redacts identity numbers (e.g. 900101-14-5566)</span>
                   </div>
                   <input
                     type="checkbox"
@@ -501,7 +501,7 @@ export default function SettingsPage() {
                 <label className="flex items-center justify-between p-2.5 rounded-lg border border-zinc-100 hover:bg-zinc-50 cursor-pointer text-xs">
                   <div>
                     <span className="font-medium text-zinc-900 block">API Keys & Secret Credentials</span>
-                    <span className="text-zinc-500 text-[11px]">Redacts tokens (sk-..., AIzaSy..., ghp_...)</span>
+                    <span className="text-zinc-500 text-xs">Redacts tokens (sk-..., AIzaSy..., ghp_...)</span>
                   </div>
                   <input
                     type="checkbox"
@@ -514,7 +514,7 @@ export default function SettingsPage() {
                 <label className="flex items-center justify-between p-2.5 rounded-lg border border-zinc-100 hover:bg-zinc-50 cursor-pointer text-xs">
                   <div>
                     <span className="font-medium text-zinc-900 block">Phone Numbers</span>
-                    <span className="text-zinc-500 text-[11px]">Redacts customer phone numbers</span>
+                    <span className="text-zinc-500 text-xs">Redacts customer phone numbers</span>
                   </div>
                   <input
                     type="checkbox"
@@ -541,9 +541,9 @@ export default function SettingsPage() {
                 </div>
                 <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                   {dlpConfig.customBlacklist.map((word, index) => (
-                    <span key={`${word}-${index}`} className="inline-flex items-center gap-1 bg-zinc-100 text-zinc-800 text-[11px] px-2 py-0.5 rounded border border-zinc-200">
+                    <span key={`${word}-${index}`} className="inline-flex items-center gap-1 bg-zinc-100 text-zinc-800 text-xs px-2 py-0.5 rounded border border-zinc-200">
                       {word}
-                      <button onClick={() => removeBlacklistWord(word)} className="text-zinc-400 hover:text-red-600">
+                      <button aria-label={`Remove ${word}`} onClick={() => removeBlacklistWord(word)} className="text-zinc-400 hover:text-red-600">
                         <X className="w-3 h-3" />
                       </button>
                     </span>
@@ -562,7 +562,7 @@ export default function SettingsPage() {
                 
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-500 mb-1">Raw Input Text</label>
+                    <label className="block text-xs font-medium text-zinc-500 mb-1">Raw Input Text</label>
                     <textarea 
                       value={testInput} 
                       onChange={e => setTestInput(e.target.value)}
@@ -571,10 +571,10 @@ export default function SettingsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-500 mb-1 flex items-center justify-between">
+                    <label className="block text-xs font-medium text-zinc-500 mb-1 flex items-center justify-between">
                       <span>Sanitized DLP Output</span>
                       {testResult?.hasMatches && (
-                        <span className="text-[10px] bg-red-100 text-red-700 font-semibold px-1.5 py-0.5 rounded">
+                        <span className="text-xs bg-red-100 text-red-700 font-semibold px-1.5 py-0.5 rounded">
                           {testResult.matchesCount} Sensitive Item(s) Redacted
                         </span>
                       )}
@@ -634,7 +634,7 @@ export default function SettingsPage() {
                         <td className="px-3 py-2">
                           <div className="flex gap-1 flex-wrap">
                             {log.detectedTypes?.map((t: string, idx: number) => (
-                              <span key={`${t}-${idx}`} className="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-medium">
+                              <span key={`${t}-${idx}`} className="bg-amber-100 text-amber-800 text-xs px-1.5 py-0.5 rounded font-medium">
                                 {t}
                               </span>
                             ))}
@@ -654,7 +654,7 @@ export default function SettingsPage() {
         <div className="p-6 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-[11px] font-semibold mb-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-semibold mb-1">
                 <Repeat className="w-3 h-3" />
                 <span>PayPal Subscriptions</span>
               </div>
@@ -677,7 +677,7 @@ export default function SettingsPage() {
                 <span className="font-bold text-zinc-900 dark:text-white text-base">
                   {business?.subscription?.planName || 'Starter Plan'}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                   <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Active via PayPal
                 </span>
               </div>
@@ -686,7 +686,7 @@ export default function SettingsPage() {
                 {' • '}
                 <span>Renews on {business?.subscription?.nextBillingDate ? new Date(business.subscription.nextBillingDate).toLocaleDateString() : 'Dec 15, 2026'}</span>
               </div>
-              <div className="text-[11px] font-mono text-zinc-400">
+              <div className="text-xs font-mono text-zinc-400">
                 PayPal Subscription ID: {business?.subscription?.paypalSubscriptionId || 'I-STARTER-DEFAULT'}
               </div>
             </div>

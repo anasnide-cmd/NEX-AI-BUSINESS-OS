@@ -331,7 +331,7 @@ export default function StorefrontPublicPage() {
                 {business.name || 'NEX Storefront'}
               </span>
               {business.type && (
-                <span className="text-[10px] text-zinc-400 font-medium">{business.type}</span>
+                <span className="text-xs text-zinc-400 font-medium">{business.type}</span>
               )}
             </div>
           </div>
@@ -357,7 +357,7 @@ export default function StorefrontPublicPage() {
             }`}>
               <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
                 <div className="space-y-4 max-w-2xl text-left">
-                  <div className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest px-2.5 py-1 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest px-2.5 py-1 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
                     <Sparkles className="w-3 h-3 text-emerald-600" />
                     <span>Curated Official Collection</span>
                   </div>
@@ -450,7 +450,7 @@ export default function StorefrontPublicPage() {
                 {/* Bento Tile 1: Hero Main */}
                 <div className="md:col-span-2 p-8 rounded-3xl bg-zinc-900 text-white border border-zinc-800 shadow-lg flex flex-col justify-between space-y-6">
                   <div>
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
+                    <span className="text-xs font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
                       Bento Grid Showcase
                     </span>
                     <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4">
@@ -475,7 +475,7 @@ export default function StorefrontPublicPage() {
                 {/* Bento Tile 2: Live Promo or Hours */}
                 <div className="p-6 rounded-3xl bg-emerald-900/30 border border-emerald-700/50 flex flex-col justify-between space-y-4">
                   <div>
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-900 text-emerald-200">
+                    <span className="text-xs font-mono font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-900 text-emerald-200">
                       Store Info
                     </span>
                     <h3 className="text-base font-bold text-emerald-300 mt-2">Operating Hours</h3>
@@ -483,7 +483,7 @@ export default function StorefrontPublicPage() {
                   </div>
                   {config.promoEnabled && (
                     <div className="p-3 bg-zinc-950 rounded-xl border border-emerald-600/40">
-                      <p className="text-[9px] font-mono text-emerald-400 uppercase font-bold">Flash Code</p>
+                      <p className="text-xs font-mono text-emerald-400 uppercase font-bold">Flash Code</p>
                       <p className="text-sm font-mono font-extrabold text-white">{config.promoCode || 'NEX20'}</p>
                     </div>
                   )}
@@ -590,7 +590,7 @@ export default function StorefrontPublicPage() {
                     <Store className="w-16 h-16 text-zinc-300" />
                   )}
                   {product.sku && (
-                    <span className="absolute top-3 left-3 text-[10px] font-mono bg-black/70 text-white px-2 py-0.5 rounded-md">
+                    <span className="absolute top-3 left-3 text-xs font-mono bg-black/70 text-white px-2 py-0.5 rounded-md">
                       SKU: {product.sku}
                     </span>
                   )}
@@ -604,7 +604,7 @@ export default function StorefrontPublicPage() {
 
                   <div className="mt-auto pt-4 flex items-center justify-between border-t border-zinc-100">
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-zinc-400 block">Price</span>
+                      <span className="text-xs uppercase font-bold text-zinc-400 block">Price</span>
                       <span className="font-extrabold text-lg text-emerald-600">RM {(product.price || 0).toFixed(2)}</span>
                     </div>
 
@@ -662,7 +662,7 @@ export default function StorefrontPublicPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-bold text-sm text-zinc-900">{t.name}</p>
-                      <p className="text-[11px] text-zinc-400">{t.role}</p>
+                      <p className="text-xs text-zinc-400">{t.role}</p>
                     </div>
                     <div className="flex text-amber-400">
                       {[...Array(t.rating || 5)].map((_, i) => (
@@ -715,7 +715,7 @@ export default function StorefrontPublicPage() {
           <span>© {new Date().getFullYear()} {business.name}. Powered by</span>
           <a href="/fund" className="text-zinc-600 hover:text-rose-600 font-semibold transition-colors inline-flex items-center gap-1">
             <span>NEX Platform</span>
-            <span className="text-[10px] text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded-full border border-rose-200">
+            <span className="text-xs text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded-full border border-rose-200">
               ❤️ Support Founder
             </span>
           </a>
@@ -748,11 +748,11 @@ export default function StorefrontPublicPage() {
                     <h4 className="text-xs font-bold flex items-center gap-1.5">
                       {business.name} Assistant <Sparkles className="w-3 h-3 text-emerald-400" />
                     </h4>
-                    <p className="text-[10px] text-zinc-400">Real-time storefront shopping assistant</p>
+                    <p className="text-xs text-zinc-400">Real-time storefront shopping assistant</p>
                   </div>
                 </div>
 
-                <button onClick={() => setIsAiOpen(false)} className="text-zinc-400 hover:text-white">
+                <button aria-label="Close" onClick={() => setIsAiOpen(false)} className="text-zinc-400 hover:text-white">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -771,12 +771,12 @@ export default function StorefrontPublicPage() {
                     }`}>
                       {msg.text}
                     </div>
-                    <span className="text-[9px] text-zinc-400 mt-1 font-mono px-1">{msg.time}</span>
+                    <span className="text-xs text-zinc-400 mt-1 font-mono px-1">{msg.time}</span>
                   </div>
                 ))}
 
                 {isBotThinking && (
-                  <div className="flex items-center gap-2 text-zinc-400 italic text-[11px] p-2">
+                  <div className="flex items-center gap-2 text-zinc-400 italic text-xs p-2">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
                     <span>Assistant is typing...</span>
                   </div>
@@ -810,7 +810,7 @@ export default function StorefrontPublicPage() {
               ) : (
                 <Store className="w-16 h-16 text-zinc-300" />
               )}
-              <button
+              <button aria-label="Close"
                 onClick={handleCloseModal}
                 className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 transition-colors"
               >
@@ -821,11 +821,11 @@ export default function StorefrontPublicPage() {
             <div className="p-6 space-y-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  <span className="text-xs uppercase font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                     {selectedProduct.category || 'Featured Item'}
                   </span>
                   {purchaseType === 'subscription' && (
-                    <span className="text-[10px] uppercase font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-flex items-center gap-1">
+                    <span className="text-xs uppercase font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-flex items-center gap-1">
                       <Repeat className="w-2.5 h-2.5" /> Save 10% Auto-Ship
                     </span>
                   )}
@@ -887,7 +887,7 @@ export default function StorefrontPublicPage() {
                 <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-blue-600 tracking-wider">Subscription Rate</span>
+                      <span className="text-xs uppercase font-bold text-blue-600 tracking-wider">Subscription Rate</span>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-black text-blue-900">
                           RM {((selectedProduct.price || 0) * 0.9).toFixed(2)}
@@ -895,14 +895,14 @@ export default function StorefrontPublicPage() {
                         <span className="text-xs line-through text-zinc-400">
                           RM {(selectedProduct.price || 0).toFixed(2)}
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded">
+                        <span className="text-xs font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded">
                           Save 10%
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right">
-                      <label className="text-[10px] uppercase font-bold text-zinc-500 block mb-1">Frequency</label>
+                      <label className="text-xs uppercase font-bold text-zinc-500 block mb-1">Frequency</label>
                       <select
                         value={subscriptionFrequency}
                         onChange={(e) => setSubscriptionFrequency(e.target.value as any)}
@@ -916,7 +916,7 @@ export default function StorefrontPublicPage() {
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-blue-100">
-                    <label className="text-[11px] font-medium text-zinc-600 block">Subscriber Details</label>
+                    <label className="text-xs font-medium text-zinc-600 block">Subscriber Details</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Input
                         placeholder="Your full name"
@@ -947,7 +947,7 @@ export default function StorefrontPublicPage() {
                       onError={(err) => alert(`PayPal subscription error: ${err}`)}
                     />
                   </div>
-                  <p className="text-[10px] text-zinc-500 text-center flex items-center justify-center gap-1">
+                  <p className="text-xs text-zinc-500 text-center flex items-center justify-center gap-1">
                     <ShieldCheck className="w-3 h-3 text-emerald-600" />
                     <span>Cancel or modify your subscription at any time via PayPal.</span>
                   </p>
@@ -966,7 +966,7 @@ export default function StorefrontPublicPage() {
                 /* ONE-TIME ORDER VIA WHATSAPP */
                 <div className="flex items-center justify-between pt-4 border-t border-zinc-100">
                   <div>
-                    <span className="text-[10px] text-zinc-400 font-bold uppercase block">One-Time Price</span>
+                    <span className="text-xs text-zinc-400 font-bold uppercase block">One-Time Price</span>
                     <span className="text-2xl font-extrabold text-zinc-900">RM {(selectedProduct.price || 0).toFixed(2)}</span>
                   </div>
 

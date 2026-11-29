@@ -177,7 +177,7 @@ export default function KnowledgeBasePage() {
           <div className="bg-white border border-zinc-200 rounded-xl shadow-lg w-full max-w-2xl overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-zinc-100">
               <h2 className="font-semibold text-zinc-900">{editor.id ? 'Edit Document' : 'Add Text Document'}</h2>
-              <button onClick={() => setEditor(null)} className="text-zinc-400 hover:text-zinc-600">
+              <button aria-label="Close" onClick={() => setEditor(null)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -251,14 +251,14 @@ export default function KnowledgeBasePage() {
                   </td>
                   <td className="px-6 py-4 text-zinc-500">{formatDate(docItem.updatedAt)}</td>
                   <td className="px-6 py-4 text-right whitespace-nowrap">
-                    <button
+                    <button aria-label="Edit"
                       title="Edit"
                       className="text-zinc-400 hover:text-zinc-900 mr-3"
                       onClick={() => setEditor({ id: docItem.id, title: docItem.title, content: docItem.content, type: docItem.type })}
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
-                    <button title="Delete" className="text-zinc-400 hover:text-red-600" onClick={() => handleDelete(docItem)}>
+                    <button aria-label="Delete" title="Delete" className="text-zinc-400 hover:text-red-600" onClick={() => handleDelete(docItem)}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </td>

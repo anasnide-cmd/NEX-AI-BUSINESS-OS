@@ -140,7 +140,7 @@ export const StorefrontCheckout: React.FC<StorefrontCheckoutProps> = ({ business
         <p className="text-xs text-emerald-700">
           Thank you, {form.name.split(' ')[0]}. Your order for {quantity}× <strong>{product.name}</strong> (RM {total.toFixed(2)}) is confirmed.
         </p>
-        <p className="text-[11px] font-mono text-emerald-800">Order ID: {paidOrderId}</p>
+        <p className="text-xs font-mono text-emerald-800">Order ID: {paidOrderId}</p>
         {whatsappLink && (
           <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-emerald-700 underline">
             <Phone className="w-3 h-3" /> Message the store about delivery
@@ -215,7 +215,7 @@ export const StorefrontCheckout: React.FC<StorefrontCheckoutProps> = ({ business
             </div>
           )}
           <div ref={buttonsRef} />
-          <button type="button" onClick={() => { setStep('details'); setError(null); }} className="text-[11px] text-zinc-500 underline w-full text-center">
+          <button type="button" onClick={() => { setStep('details'); setError(null); }} className="text-xs text-zinc-500 underline w-full text-center">
             Edit details
           </button>
         </div>
@@ -229,7 +229,7 @@ export const StorefrontCheckout: React.FC<StorefrontCheckoutProps> = ({ business
 
       {whatsappLink && (
         <>
-          <div className="flex items-center gap-2 text-[10px] text-zinc-400">
+          <div className="flex items-center gap-2 text-xs text-zinc-400">
             <div className="flex-1 border-t border-zinc-100" /> or <div className="flex-1 border-t border-zinc-100" />
           </div>
           <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="block">
@@ -239,7 +239,7 @@ export const StorefrontCheckout: React.FC<StorefrontCheckoutProps> = ({ business
           </a>
         </>
       )}
-      <p className="text-[10px] text-zinc-500 text-center flex items-center justify-center gap-1">
+      <p className="text-xs text-zinc-500 text-center flex items-center justify-center gap-1">
         <ShieldCheck className="w-3 h-3 text-emerald-600" /> Pay securely with PayPal or card.
       </p>
     </div>

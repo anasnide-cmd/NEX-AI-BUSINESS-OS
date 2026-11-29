@@ -92,7 +92,7 @@ export default function CustomersPage() {
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-lg w-full max-w-md overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-zinc-100 dark:border-zinc-800">
               <h2 className="font-semibold text-zinc-900 dark:text-white">Add New Customer</h2>
-              <button onClick={() => setIsAdding(false)} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
+              <button aria-label="Close" onClick={() => setIsAdding(false)} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
                 <X className="w-5 h-5" />
               </button>
             </div>

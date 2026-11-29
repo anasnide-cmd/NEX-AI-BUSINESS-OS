@@ -174,12 +174,13 @@ export default function DashboardLayout() {
         <div className="flex items-center gap-2">
           <button
             onClick={toggleTheme}
+            aria-label={`Switch to ${effectiveTheme === 'dark' ? 'light' : 'dark'} mode`}
             className="p-2 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg"
             title={`Switch to ${effectiveTheme === 'dark' ? 'Light' : 'Dark'} Mode`}
           >
             {effectiveTheme === 'dark' ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-zinc-700" />}
           </button>
-          <button onClick={() => setSidebarOpen(true)} className="p-2 -mr-2 text-zinc-600 dark:text-zinc-300">
+          <button onClick={() => setSidebarOpen(true)} aria-label="Open menu" aria-expanded={sidebarOpen} className="p-2 -mr-2 text-zinc-600 dark:text-zinc-300">
             <Menu className="w-6 h-6" />
           </button>
         </div>
@@ -214,7 +215,7 @@ export default function DashboardLayout() {
               <span className="font-semibold text-xs text-zinc-900 dark:text-white truncate" title={businessName}>{businessName}</span>
             </div>
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="md:hidden p-2 -mr-2 text-zinc-600 dark:text-zinc-300">
+          <button onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="md:hidden p-2 -mr-2 text-zinc-600 dark:text-zinc-300">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -246,7 +247,7 @@ export default function DashboardLayout() {
                   <span>{item.name}</span>
                 </div>
                 {item.badge && (
-                  <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40 animate-pulse">
+                  <span className="text-xs uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/40 animate-pulse">
                     {item.badge}
                   </span>
                 )}
@@ -319,7 +320,7 @@ export default function DashboardLayout() {
               )}
 
               <div className="text-xs sm:text-sm truncate flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                <span className={`font-bold uppercase tracking-wider text-[10px] sm:text-[11px] px-2 py-0.5 rounded shrink-0 ${
+                <span className={`font-bold uppercase tracking-wider text-xs sm:text-xs px-2 py-0.5 rounded shrink-0 ${
                   activeAnnouncement.urgency === 'urgent' ? 'bg-red-500/30 text-red-200 border border-red-400/40' :
                   activeAnnouncement.urgency === 'info' ? 'bg-blue-500/30 text-blue-200 border border-blue-400/40' :
                   'bg-amber-500/30 text-amber-200 border border-amber-400/40'
@@ -331,7 +332,7 @@ export default function DashboardLayout() {
                 <span className="text-zinc-100 font-medium truncate">{activeAnnouncement.message}</span>
 
                 {visibleAnnouncements.length > 1 && (
-                  <span className="text-[10px] bg-white/10 text-zinc-300 px-1.5 py-0.5 rounded shrink-0 hidden sm:inline-block">
+                  <span className="text-xs bg-white/10 text-zinc-300 px-1.5 py-0.5 rounded shrink-0 hidden sm:inline-block">
                     +{visibleAnnouncements.length - 1} more
                   </span>
                 )}
@@ -340,6 +341,7 @@ export default function DashboardLayout() {
 
             <button
               onClick={() => handleDismiss(activeAnnouncement.id)}
+              aria-label="Dismiss announcement"
               className="text-zinc-400 hover:text-white p-1 rounded-md transition-colors shrink-0"
               title="Dismiss announcement"
             >

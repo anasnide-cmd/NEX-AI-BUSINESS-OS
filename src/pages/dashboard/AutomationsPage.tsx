@@ -207,7 +207,7 @@ export default function AutomationsPage() {
           <div className="bg-white border border-zinc-200 rounded-xl shadow-lg w-full max-w-md overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-zinc-100">
               <h2 className="font-semibold text-zinc-900">Create Workflow</h2>
-              <button onClick={() => setIsCreating(false)} className="text-zinc-400 hover:text-zinc-600">
+              <button aria-label="Close" onClick={() => setIsCreating(false)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -318,7 +318,7 @@ export default function AutomationsPage() {
                     <td className="px-6 py-4 text-zinc-500">{workflow.runs || 0}</td>
                     <td className="px-6 py-4 text-right whitespace-nowrap">
                       {canRunNow && (
-                        <button
+                        <button aria-label="Run now"
                           title="Run now"
                           disabled={runningId === workflow.id || workflow.status !== 'Active'}
                           className="text-zinc-400 hover:text-zinc-900 mr-3 disabled:opacity-40"
@@ -327,7 +327,7 @@ export default function AutomationsPage() {
                           {runningId === workflow.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
                         </button>
                       )}
-                      <button title="Delete" className="text-zinc-400 hover:text-red-600" onClick={() => handleDelete(workflow)}>
+                      <button aria-label="Delete" title="Delete" className="text-zinc-400 hover:text-red-600" onClick={() => handleDelete(workflow)}>
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
@@ -353,7 +353,7 @@ export default function AutomationsPage() {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <span className="font-medium text-zinc-900">{run.automationName}</span>
-                    <span className={`ml-2 inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${run.status === 'Success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                    <span className={`ml-2 inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${run.status === 'Success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
                       {run.status}
                     </span>
                     <p className="text-zinc-600 mt-1">{run.summary}</p>

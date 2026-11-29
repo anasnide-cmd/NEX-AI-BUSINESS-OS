@@ -124,7 +124,7 @@ export default function AiChatPage() {
             <div className="flex items-center gap-2">
               <h2 className="font-semibold text-zinc-900">NEX AI Workspace</h2>
               {dlpEnabled && (
-                <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
+                <span className="inline-flex items-center gap-1 text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" /> DLP Active
                 </span>
               )}
@@ -159,7 +159,7 @@ export default function AiChatPage() {
                 {msg.content}
 
                 {msg.dlpSanitized && (
-                  <div className="mt-2 text-[10px] bg-amber-950/80 text-amber-300 px-2 py-1 rounded border border-amber-800 flex items-center gap-1">
+                  <div className="mt-2 text-xs bg-amber-950/80 text-amber-300 px-2 py-1 rounded border border-amber-800 flex items-center gap-1">
                     <ShieldAlert className="w-3 h-3 text-amber-400" />
                     <span>DLP Intercepted: Redacted {msg.dlpTypes?.join(', ')}</span>
                   </div>

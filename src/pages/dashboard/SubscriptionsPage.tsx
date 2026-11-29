@@ -379,7 +379,7 @@ export default function SubscriptionsPage() {
                   <code className="font-mono bg-white/10 px-2 py-0.5 rounded text-indigo-200">
                     {subscription.paypalSubscriptionId}
                   </code>
-                  <button 
+                  <button aria-label="Copy" 
                     onClick={() => copyToClipboard(subscription.paypalSubscriptionId, 'Subscription ID')}
                     className="p-1 hover:text-white transition-colors" 
                     title="Copy ID"
@@ -519,7 +519,7 @@ export default function SubscriptionsPage() {
                 }`}
               >
                 <span>Annual Billing</span>
-                <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded-full">
+                <span className="text-xs bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded-full">
                   Save 20%
                 </span>
               </button>
@@ -544,7 +544,7 @@ export default function SubscriptionsPage() {
                 >
                   {plan.popular && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                      <span className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow uppercase tracking-wider flex items-center gap-1">
+                      <span className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow uppercase tracking-wider flex items-center gap-1">
                         <Sparkles className="w-3 h-3" /> Most Popular
                       </span>
                     </div>
@@ -556,7 +556,7 @@ export default function SubscriptionsPage() {
                         {plan.name}
                       </h3>
                       {isCurrent && (
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                           Current Plan
                         </span>
                       )}
@@ -577,7 +577,7 @@ export default function SubscriptionsPage() {
                           Billed {plan.currency} {price} annually (2 months free)
                         </p>
                       )}
-                      <p className="text-[11px] text-zinc-400 mt-1">
+                      <p className="text-xs text-zinc-400 mt-1">
                         PayPal Plan ID: <code className="text-zinc-600 dark:text-zinc-300">{billingCycle === 'yearly' ? plan.paypalPlanIdYearly : plan.paypalPlanIdMonthly}</code>
                       </p>
                     </div>
@@ -712,7 +712,7 @@ export default function SubscriptionsPage() {
                         </td>
                         <td className="px-6 py-4">
                           <div className="font-semibold text-zinc-900 dark:text-white">{inv.planName}</div>
-                          <div className="text-[11px] text-zinc-500 capitalize">{inv.billingCycle} billing</div>
+                          <div className="text-xs text-zinc-500 capitalize">{inv.billingCycle} billing</div>
                         </td>
                         <td className="px-6 py-4 text-zinc-500">
                           {new Date(inv.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -721,11 +721,11 @@ export default function SubscriptionsPage() {
                           {inv.currency} {inv.amount}
                         </td>
                         <td className="px-6 py-4">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Paid
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-mono text-[11px] text-zinc-500">
+                        <td className="px-6 py-4 font-mono text-xs text-zinc-500">
                           {inv.paypalTransactionId}
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -765,7 +765,7 @@ export default function SubscriptionsPage() {
                   <DollarSign className="w-5 h-5" />
                 </div>
               </div>
-              <p className="text-[11px] text-emerald-600 font-medium mt-2">
+              <p className="text-xs text-emerald-600 font-medium mt-2">
                 Predictable monthly recurring revenue
               </p>
             </div>
@@ -782,7 +782,7 @@ export default function SubscriptionsPage() {
                   <Users className="w-5 h-5" />
                 </div>
               </div>
-              <p className="text-[11px] text-indigo-600 font-medium mt-2">
+              <p className="text-xs text-indigo-600 font-medium mt-2">
                 Subscribed via Storefront PayPal Subscriptions
               </p>
             </div>
@@ -853,7 +853,7 @@ export default function SubscriptionsPage() {
                       <tr key={sub.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
                         <td className="px-6 py-4">
                           <div className="font-semibold text-zinc-900 dark:text-white">{sub.customerName}</div>
-                          <div className="text-[11px] text-zinc-500">{sub.customerEmail}</div>
+                          <div className="text-xs text-zinc-500">{sub.customerEmail}</div>
                         </td>
                         <td className="px-6 py-4 font-medium text-zinc-900 dark:text-white">
                           {sub.productName}
@@ -865,7 +865,7 @@ export default function SubscriptionsPage() {
                           {sub.currency} {sub.amount}
                         </td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
                             sub.status === 'active'
                               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                               : 'bg-zinc-100 text-zinc-700'
@@ -874,7 +874,7 @@ export default function SubscriptionsPage() {
                             <span className="capitalize">{sub.status}</span>
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-mono text-[11px] text-zinc-500">
+                        <td className="px-6 py-4 font-mono text-xs text-zinc-500">
                           {sub.paypalSubscriptionId}
                         </td>
                         <td className="px-6 py-4 text-zinc-500">
@@ -966,7 +966,7 @@ export default function SubscriptionsPage() {
                   <Copy className="w-3.5 h-3.5" /> Copy URL
                 </Button>
               </div>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 Register this endpoint in your PayPal Developer Dashboard under <strong>Webhooks</strong>. Subscribe to <code className="text-zinc-600 dark:text-zinc-300">BILLING.SUBSCRIPTION.*</code> and <code className="text-zinc-600 dark:text-zinc-300">PAYMENT.SALE.*</code>.
               </p>
             </div>
@@ -1009,7 +1009,7 @@ export default function SubscriptionsPage() {
                 <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                   Recent Webhook Logs ({webhookLog.length})
                 </p>
-                <div className="bg-zinc-900 text-emerald-400 p-4 rounded-xl font-mono text-[11px] max-h-48 overflow-y-auto space-y-2">
+                <div className="bg-zinc-900 text-emerald-400 p-4 rounded-xl font-mono text-xs max-h-48 overflow-y-auto space-y-2">
                   {webhookLog.map((log, i) => (
                     <div key={i} className="border-b border-zinc-800 pb-2">
                       <span className="text-zinc-400">[{new Date(log.create_time).toLocaleTimeString()}]</span>{' '}
@@ -1028,7 +1028,7 @@ export default function SubscriptionsPage() {
       {isCheckoutOpen && selectedPlanForCheckout && (
         <div className="fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white dark:bg-zinc-900 rounded-3xl max-w-lg w-full border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 sm:p-8 relative">
-            <button
+            <button aria-label="Close"
               onClick={() => setIsCheckoutOpen(false)}
               className="absolute top-5 right-5 p-2 rounded-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
@@ -1059,7 +1059,7 @@ export default function SubscriptionsPage() {
               </div>
               <div className="flex justify-between text-xs text-zinc-600 dark:text-zinc-400">
                 <span>PayPal Plan Reference</span>
-                <code className="font-mono text-[11px] text-zinc-700 dark:text-zinc-300">
+                <code className="font-mono text-xs text-zinc-700 dark:text-zinc-300">
                   {billingCycle === 'yearly' ? selectedPlanForCheckout.paypalPlanIdYearly : selectedPlanForCheckout.paypalPlanIdMonthly}
                 </code>
               </div>
@@ -1097,7 +1097,7 @@ export default function SubscriptionsPage() {
               />
             </div>
 
-            <p className="text-[11px] text-center text-zinc-400 mt-4">
+            <p className="text-xs text-center text-zinc-400 mt-4">
               You can cancel or switch plans anytime in your NEX settings or directly inside your PayPal Account.
             </p>
           </div>
@@ -1108,7 +1108,7 @@ export default function SubscriptionsPage() {
       {selectedInvoice && (
         <div className="fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 relative">
-            <button
+            <button aria-label="Close"
               onClick={() => setSelectedInvoice(null)}
               className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100"
             >
@@ -1226,7 +1226,7 @@ export default function SubscriptionsPage() {
       {isAddCustomerSubOpen && (
         <div className="fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-md w-full border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6 relative">
-            <button
+            <button aria-label="Close"
               onClick={() => setIsAddCustomerSubOpen(false)}
               className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100"
             >

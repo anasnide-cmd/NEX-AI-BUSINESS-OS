@@ -511,7 +511,7 @@ export default function FounderFundPage() {
                         }`}
                       >
                         {tier.popular && (
-                          <span className="absolute -top-2.5 right-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
+                          <span className="absolute -top-2.5 right-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
                             Most Popular
                           </span>
                         )}
@@ -597,7 +597,7 @@ export default function FounderFundPage() {
                       <button
                         type="button"
                         onClick={() => setIsAnonymous(!isAnonymous)}
-                        className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
                       >
                         {isAnonymous ? "Use My Name" : "Stay Anonymous"}
                       </button>
@@ -725,7 +725,7 @@ export default function FounderFundPage() {
 
                     <div className="p-3 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-700">
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-[11px] font-semibold text-zinc-500">Founder's {cryptoCurrency} Wallet:</span>
+                        <span className="text-xs font-semibold text-zinc-500">Founder's {cryptoCurrency} Wallet:</span>
                         <button
                           type="button"
                           onClick={() => {
@@ -757,7 +757,7 @@ export default function FounderFundPage() {
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-zinc-500 block mb-1">
+                      <label className="text-xs text-zinc-500 block mb-1">
                         Transaction Hash / ID <span className="text-zinc-400">(paste after sending to verify & display on backer wall):</span>
                       </label>
                       <input
@@ -810,7 +810,7 @@ export default function FounderFundPage() {
                     </>
                   )}
                 </Button>
-                <p className="text-center text-[11px] text-zinc-400 dark:text-zinc-500 mt-2">
+                <p className="text-center text-xs text-zinc-400 dark:text-zinc-500 mt-2">
                   Transparent community funding • Instant digital backer certificate & receipt
                 </p>
               </div>
@@ -915,7 +915,7 @@ export default function FounderFundPage() {
                         <span className="text-xs font-bold text-zinc-900 dark:text-white">
                           {m.title}
                         </span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded font-semibold">
+                        <span className="text-xs font-mono px-1.5 py-0.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded font-semibold">
                           US${m.target.toLocaleString()}
                         </span>
                       </div>
@@ -957,7 +957,7 @@ export default function FounderFundPage() {
                     <Globe className="w-4 h-4" />
                   </a>
                 )}
-                <button
+                <button aria-label="Share"
                   type="button"
                   onClick={() => {
                     if (navigator.share) {
@@ -1067,7 +1067,7 @@ export default function FounderFundPage() {
                             <Award className="w-3.5 h-3.5 text-amber-500" aria-label="VIP Patron" />
                           )}
                         </h4>
-                        <span className="text-[11px] text-zinc-400">
+                        <span className="text-xs text-zinc-400">
                           {new Date(donation.createdAt).toLocaleDateString(undefined, { 
                             month: 'short', 
                             day: 'numeric', 
@@ -1082,12 +1082,12 @@ export default function FounderFundPage() {
                         US${donation.amount}
                       </span>
                       {!isConfirmedDonation(donation) && (
-                        <span className="block text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-0.5">
+                        <span className="block text-xs text-amber-600 dark:text-amber-400 font-medium mt-0.5">
                           Pledge, not yet confirmed
                         </span>
                       )}
                       {donation.frequency === 'monthly' && (
-                        <span className="block text-[10px] text-zinc-400 font-medium mt-0.5">
+                        <span className="block text-xs text-zinc-400 font-medium mt-0.5">
                           monthly
                         </span>
                       )}
@@ -1095,7 +1095,7 @@ export default function FounderFundPage() {
                   </div>
 
                   {/* Tier Badge */}
-                  <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-full mb-3">
+                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-full mb-3">
                     <Sparkles className="w-3 h-3 text-indigo-500" />
                     <span>{donation.tierName}</span>
                   </div>
@@ -1108,7 +1108,7 @@ export default function FounderFundPage() {
 
                 {/* Card Footer Actions */}
                 <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-400">
-                  <span className="text-[11px] uppercase tracking-wider font-mono">
+                  <span className="text-xs uppercase tracking-wider font-mono">
                     {donation.paymentMethod === 'crypto' 
                       ? `🪙 ${donation.cryptoCurrency || 'Crypto'}`
                       : donation.paymentMethod === 'coffee'
@@ -1161,24 +1161,24 @@ export default function FounderFundPage() {
                   <img src={nexLogo} alt="NEX" className="h-5 w-auto invert brightness-200" />
                   <span className="text-xs font-bold uppercase tracking-widest text-indigo-300">Official Backer Pass</span>
                 </div>
-                <span className="font-mono text-[10px] text-zinc-400">ID #{lastPledge.id?.slice(0, 8) || 'NEX-889'}</span>
+                <span className="font-mono text-xs text-zinc-400">ID #{lastPledge.id?.slice(0, 8) || 'NEX-889'}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Champion</span>
+                  <span className="text-xs text-zinc-400 uppercase tracking-wider block">Champion</span>
                   <span className="font-bold text-white text-sm truncate block">{lastPledge.donorName}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Support Tier</span>
+                  <span className="text-xs text-zinc-400 uppercase tracking-wider block">Support Tier</span>
                   <span className="font-bold text-indigo-300 text-sm">{lastPledge.tierName}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Contribution</span>
+                  <span className="text-xs text-zinc-400 uppercase tracking-wider block">Contribution</span>
                   <span className="font-extrabold text-emerald-400 text-base">US${lastPledge.amount}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Signed By</span>
+                  <span className="text-xs text-zinc-400 uppercase tracking-wider block">Signed By</span>
                   <span className="font-serif italic text-amber-200 text-sm">Anas, Founder</span>
                 </div>
               </div>
@@ -1261,30 +1261,30 @@ export default function FounderFundPage() {
                 
                 <div className="space-y-2">
                   <div>
-                    <label className="text-[10px] text-zinc-400 uppercase font-mono">Ethereum / Arbitrum / Base</label>
+                    <label className="text-xs text-zinc-400 uppercase font-mono">Ethereum / Arbitrum / Base</label>
                     <input
                       type="text"
                       value={editEthWallet}
                       onChange={(e) => setEditEthWallet(e.target.value)}
-                      className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-1.5 font-mono text-[11px]"
+                      className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-1.5 font-mono text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-zinc-400 uppercase font-mono">Solana Address</label>
+                    <label className="text-xs text-zinc-400 uppercase font-mono">Solana Address</label>
                     <input
                       type="text"
                       value={editSolWallet}
                       onChange={(e) => setEditSolWallet(e.target.value)}
-                      className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-1.5 font-mono text-[11px]"
+                      className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-1.5 font-mono text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-zinc-400 uppercase font-mono">Bitcoin Address</label>
+                    <label className="text-xs text-zinc-400 uppercase font-mono">Bitcoin Address</label>
                     <input
                       type="text"
                       value={editBtcWallet}
                       onChange={(e) => setEditBtcWallet(e.target.value)}
-                      className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-1.5 font-mono text-[11px]"
+                      className="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg p-1.5 font-mono text-xs"
                     />
                   </div>
                 </div>
