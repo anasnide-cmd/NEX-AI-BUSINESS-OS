@@ -194,7 +194,7 @@ export default function SubscriptionsPage() {
     setCancelling(true);
     try {
       // Call backend to notify PayPal
-      await authFetch('/api/paypal/cancel-subscription', {
+      const cancelRes = await authFetch('/api/paypal/cancel-subscription', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -202,6 +202,11 @@ export default function SubscriptionsPage() {
           reason: `${cancelReason}: ${cancelNotes}`
         })
       });
+      const cancelData = await cancelRes.json().catch(() => ({}));
+      // Don't mark the plan cancelled here if PayPal didn't confirm it, or the customer keeps being billed.
+      if (!cancelRes.ok || cancelData?.success === false) {
+        throw new Error(cancelData?.error || 'PayPal did not confirm the cancellation');
+      }
 
       await cancelPayPalSubscription(
         businessId, 

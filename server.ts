@@ -160,7 +160,12 @@ async function startServer() {
   const PORT = 3000;
 
   // Body parsing middleware
-  app.use(express.json());
+  // Keep the raw request body too: PayPal webhook signatures are checked against it.
+  app.use(express.json({
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    }
+  }));
 
   // API Routes
   app.get('/api/health', (req, res) => {
@@ -384,13 +389,16 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
         const subData = await resp.json();
         return res.json({ verified: resp.ok, data: subData });
       } catch (err: any) {
-        console.warn('PayPal live API verification notice:', err.message);
+        // Real PayPal keys are set, so never fall back to a fake "verified" answer.
+        console.warn('PayPal live API verification failed:', err.message);
+        return res.status(502).json({ verified: false, error: 'Could not reach PayPal to verify this subscription. Please try again.' });
       }
     }
 
-    // Default Sandbox / Mock verification response
+    // No PayPal keys are configured, so this is demo mode. The response is marked simulated.
     return res.json({
       verified: true,
+      simulated: true,
       data: {
         id: subscriptionId,
         status: 'ACTIVE',
@@ -428,18 +436,55 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
         });
         return res.json({ success: resp.status === 204 || resp.ok });
       } catch (err: any) {
+        // Real PayPal keys are set, so never pretend the cancellation went through.
         console.warn('PayPal cancel API error:', err.message);
+        return res.status(502).json({ success: false, error: 'Could not reach PayPal to cancel this subscription. Please try again.' });
       }
     }
 
+    // No PayPal keys are configured, so this is demo mode.
     return res.json({ success: true, simulated: true });
   });
 
   // POST /api/paypal/webhook
   app.post('/api/paypal/webhook', async (req, res) => {
     const event = req.body;
-    console.log(`[PayPal Webhook] Event received: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
-    // Immediately acknowledge PayPal webhook
+    const clientId = process.env.PAYPAL_CLIENT_ID;
+    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+    const webhookId = process.env.PAYPAL_WEBHOOK_ID;
+    const mode = process.env.PAYPAL_MODE || 'sandbox';
+
+    if (clientId && clientSecret && clientId !== 'sb' && webhookId) {
+      // Ask PayPal to confirm the event really came from PayPal before trusting it.
+      try {
+        const { token, baseUrl } = await getPayPalAccessToken(clientId, clientSecret, mode);
+        const header = (name: string) => JSON.stringify(String(req.headers[name] || ''));
+        const rawBody = (req as any).rawBody || JSON.stringify(event);
+        const verifyBody = `{"auth_algo":${header('paypal-auth-algo')},"cert_url":${header('paypal-cert-url')},` +
+          `"transmission_id":${header('paypal-transmission-id')},"transmission_sig":${header('paypal-transmission-sig')},` +
+          `"transmission_time":${header('paypal-transmission-time')},"webhook_id":${JSON.stringify(webhookId)},` +
+          `"webhook_event":${rawBody}}`;
+        const resp = await fetch(`${baseUrl}/v1/notifications/verify-webhook-signature`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: verifyBody
+        });
+        const result = await resp.json().catch(() => ({}));
+        if (!resp.ok || result?.verification_status !== 'SUCCESS') {
+          console.warn(`[PayPal Webhook] Rejected event with an invalid signature (${event?.id || 'NO_ID'})`);
+          return res.status(400).json({ received: false, error: 'Invalid webhook signature' });
+        }
+      } catch (err: any) {
+        // Returning an error makes PayPal retry the delivery later.
+        console.warn('[PayPal Webhook] Could not verify signature:', err?.message || err);
+        return res.status(500).json({ received: false, error: 'Could not verify webhook signature' });
+      }
+      console.log(`[PayPal Webhook] Verified event: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
+    } else {
+      console.warn(`[PayPal Webhook] PayPal keys or PAYPAL_WEBHOOK_ID not set, so this event was not verified: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
+    }
+
+    // The event is acknowledged and logged. Subscription records are not yet updated from webhooks.
     res.status(200).json({ received: true });
   });
 
