@@ -47,7 +47,9 @@ import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export default function FounderFundPage() {
   const { user, business, isAdmin } = useAuth();
-  const { showToast } = useToast();
+  // The toast context has no showToast; this adapter keeps the page's existing calls working.
+  const { toast } = useToast();
+  const showToast = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => toast({ type, title: message });
 
   const [donations, setDonations] = useState<FounderDonation[]>([]);
   const [config, setConfig] = useState<FounderCampaignConfig>(DEFAULT_CAMPAIGN_CONFIG);
@@ -1062,7 +1064,7 @@ export default function FounderFundPage() {
                         <h4 className="font-bold text-sm text-zinc-900 dark:text-white flex items-center gap-1.5">
                           <span>{donation.donorName}</span>
                           {donation.amount >= 100 && (
-                            <Award className="w-3.5 h-3.5 text-amber-500" title="VIP Patron" />
+                            <Award className="w-3.5 h-3.5 text-amber-500" aria-label="VIP Patron" />
                           )}
                         </h4>
                         <span className="text-[11px] text-zinc-400">

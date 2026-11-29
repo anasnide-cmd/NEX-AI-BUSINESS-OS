@@ -1,10 +1,14 @@
+// Load .env for local runs (hosted environments set real environment variables).
+import 'dotenv/config';
 import express from 'express';
+import compression from 'compression';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import { adminAuth } from './server/firebaseAdmin';
 import { registerSubscriptionRoutes } from './server/subscriptionRoutes';
 import { registerCheckoutRoutes } from './server/checkoutRoutes';
+import { registerSeoRoutes } from './server/seo';
 import { useAiQuota, planForUser } from './server/usage';
 import { PLAN_LIMITS } from './src/constants/planLimits';
 
@@ -195,6 +199,13 @@ async function startServer() {
   // Cloud Run sits behind Google's proxy; trust X-Forwarded-For so req.ip is the visitor's IP.
   app.set('trust proxy', true);
   const PORT = 3000;
+
+  app.use(compression());
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
 
   // Body parsing middleware
   // Keep the raw request body too: PayPal webhook signatures are checked against it.
@@ -416,7 +427,11 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    // Store links get their own title and preview image (server/seo.ts).
+    registerSeoRoutes(app, distPath);
+    // Built files have a content hash in their names, so browsers can keep them for a year.
+    app.use('/assets', express.static(path.join(distPath, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use(express.static(distPath, { index: false }));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });

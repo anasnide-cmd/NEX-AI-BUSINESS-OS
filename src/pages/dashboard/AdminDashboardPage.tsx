@@ -1606,7 +1606,7 @@ export default function AdminDashboardPage() {
                         <td className="px-6 py-4">
                           <div className="font-semibold text-zinc-900 flex items-center gap-1.5">
                             <span>{d.donorName || 'Anonymous Backer'}</span>
-                            {d.isAnonymous && (
+                            {d.donorName === 'Anonymous Supporter' && (
                               <span className="text-[9px] bg-zinc-100 text-zinc-500 px-1.5 py-0.5 rounded">Anonymous</span>
                             )}
                           </div>

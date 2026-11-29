@@ -48,8 +48,9 @@ import {
 } from 'lucide-react';
 
 export default function SubscriptionsPage() {
-  const { user, business } = useAuth();
-  const { toastSuccess, toastError, toastInfo, confirm } = useToast();
+  const { user, business, isAdmin } = useAuth();
+  const { toastSuccess, toastError, toast, confirm } = useToast();
+  const toastInfo = (title: string, description?: string) => toast({ type: 'info', title, description });
 
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'plans' | 'invoices' | 'customers' | 'settings'>('plans');
@@ -478,6 +479,8 @@ export default function SubscriptionsPage() {
           <Users className="w-4 h-4" /> Storefront Customer Subscriptions ({customerSubs.length})
         </button>
 
+        {/* Platform PayPal settings and the webhook simulator are for the NEX admin, not sellers. */}
+        {isAdmin && (
         <button
           onClick={() => setActiveTab('settings')}
           className={`pb-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
@@ -488,6 +491,7 @@ export default function SubscriptionsPage() {
         >
           <Sliders className="w-4 h-4" /> PayPal API & Webhooks
         </button>
+        )}
       </div>
 
       {/* TAB 1: SUBSCRIPTION PLANS MATRIX */}
@@ -820,13 +824,15 @@ export default function SubscriptionsPage() {
                 <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1 mb-4">
                   When customers choose "Subscribe & Save" on your storefront, their recurring PayPal agreements appear here.
                 </p>
-                <Button
-                  size="sm"
-                  onClick={() => setIsAddCustomerSubOpen(true)}
-                  className="text-xs gap-1.5"
-                >
-                  Create Demo Customer Subscription
-                </Button>
+                {isAdmin && (
+                  <Button
+                    size="sm"
+                    onClick={() => setIsAddCustomerSubOpen(true)}
+                    className="text-xs gap-1.5"
+                  >
+                    Create Demo Customer Subscription
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -885,7 +891,7 @@ export default function SubscriptionsPage() {
       )}
 
       {/* TAB 4: PAYPAL API & WEBHOOKS */}
-      {activeTab === 'settings' && (
+      {isAdmin && activeTab === 'settings' && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 shadow-sm space-y-6">
             <div>

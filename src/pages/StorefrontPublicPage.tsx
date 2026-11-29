@@ -129,7 +129,8 @@ export default function StorefrontPublicPage() {
           );
           const productsSnap = await getDocs(q);
           const items = productsSnap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
-          setProducts(items.filter((item: any) => item.status !== 'Inactive'));
+          // Drafts and inactive products aren't for sale yet.
+          setProducts(items.filter((item: any) => item.status !== 'Inactive' && item.status !== 'Draft'));
         }
       } catch (err) {
         console.error("Error fetching store data:", err);
