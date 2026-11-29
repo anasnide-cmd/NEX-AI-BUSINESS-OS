@@ -43,6 +43,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, getDocs, doc, deleteDoc, updateDoc, addDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { fetchFounderDonations, FounderDonation } from '@/services/founderFund';
+import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export default function AdminDashboardPage() {
   const { user, isAdmin } = useAuth();
@@ -1284,10 +1285,10 @@ export default function AdminDashboardPage() {
                 {usersList.map((u, i) => (
                   <tr key={u.id || i} className="hover:bg-zinc-50">
                     <td className="px-6 py-4 font-mono text-zinc-500">{u.id || user?.uid}</td>
-                    <td className="px-6 py-4 font-semibold text-zinc-900">{u.email || user?.email || 'anasnide@gmail.com'}</td>
+                    <td className="px-6 py-4 font-semibold text-zinc-900">{u.email || user?.email || FOUNDER_ADMIN_EMAIL}</td>
                     <td className="px-6 py-4">
                       <span className="bg-indigo-100 text-indigo-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                        {u.email === 'anasnide@gmail.com' ? 'Founder / Admin' : 'Merchant Owner'}
+                        {u.email === FOUNDER_ADMIN_EMAIL ? 'Founder / Admin' : 'Merchant Owner'}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-zinc-500">2026-08-01</td>
