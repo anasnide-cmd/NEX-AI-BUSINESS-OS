@@ -32,6 +32,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs } from 'firebase/firestore';
+import { authFetch } from '@/lib/api';
 
 export interface AgentDefinition {
   id: string;
@@ -283,7 +284,7 @@ export default function AiWorkforcePage() {
     };
 
     try {
-      const res = await fetch('/api/ai/agent-run', {
+      const res = await authFetch('/api/ai/agent-run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -298,7 +299,7 @@ export default function AiWorkforcePage() {
       });
 
       const data = await res.json();
-      const outputText = data.text || 'Task completed successfully.';
+      const outputText = data.text || data.error || 'Task completed successfully.';
 
       // Add to test history
       setTestHistory(prev => [
@@ -342,7 +343,7 @@ export default function AiWorkforcePage() {
     setActiveTab('sync');
 
     try {
-      const res = await fetch('/api/ai/sync-workforce', {
+      const res = await authFetch('/api/ai/sync-workforce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

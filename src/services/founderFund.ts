@@ -1,5 +1,6 @@
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, orderBy, limit, setDoc, getDoc } from 'firebase/firestore';
 import { db } from './firestore';
+import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export interface FounderTier {
   id: string;
@@ -104,7 +105,7 @@ export const DEFAULT_FOUNDER_TIERS: FounderTier[] = [
 
 export const DEFAULT_CAMPAIGN_CONFIG: FounderCampaignConfig = {
   founderName: 'Anas',
-  founderEmail: 'anasnide@gmail.com',
+  founderEmail: FOUNDER_ADMIN_EMAIL,
   founderRole: 'Founder & Lead Architect',
   founderBio: 'Building NEX to give every creator, shop owner, and modern merchant their own autonomous AI workforce without enterprise complexity or exorbitant fees.',
   goalTitle: 'NEX Compute & Open Infrastructure Fund',

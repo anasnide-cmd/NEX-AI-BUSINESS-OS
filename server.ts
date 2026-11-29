@@ -2,6 +2,32 @@ import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import firebaseConfig from './firebase-applet-config.json';
+
+// Firebase Admin is only used to verify the ID tokens that signed-in users send with API
+// calls. Verifying tokens needs just the project id, not a service account.
+if (getApps().length === 0) {
+  initializeApp({ projectId: firebaseConfig.projectId });
+}
+
+// Rejects API calls that don't carry a valid Firebase ID token from a signed-in user.
+async function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : '';
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Please sign in to use this feature.' });
+  }
+  try {
+    const decoded = await getAuth().verifyIdToken(token);
+    res.locals.uid = decoded.uid;
+    return next();
+  } catch (err: any) {
+    console.warn('Rejected API call with an invalid ID token:', err?.code || err?.message || err);
+    return res.status(401).json({ success: false, error: 'Your session has expired. Please sign in again.' });
+  }
+}
 
 let aiInstance: GoogleGenAI | null = null;
 function getGenAI(): GoogleGenAI | null {
@@ -134,7 +160,12 @@ async function startServer() {
   const PORT = 3000;
 
   // Body parsing middleware
-  app.use(express.json());
+  // Keep the raw request body too: PayPal webhook signatures are checked against it.
+  app.use(express.json({
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    }
+  }));
 
   // API Routes
   app.get('/api/health', (req, res) => {
@@ -142,7 +173,7 @@ async function startServer() {
   });
 
   // POST /api/ai/agent-run
-  app.post('/api/ai/agent-run', async (req, res) => {
+  app.post('/api/ai/agent-run', requireAuth, async (req, res) => {
     const startTime = Date.now();
     const { agentId, agentName, taskPrompt, systemInstruction, context, tone, temperature } = req.body;
 
@@ -197,7 +228,7 @@ async function startServer() {
   });
 
   // POST /api/ai/sync-workforce
-  app.post('/api/ai/sync-workforce', async (req, res) => {
+  app.post('/api/ai/sync-workforce', requireAuth, async (req, res) => {
     const startTime = Date.now();
     const { businessName = 'Your Business', businessDescription = '', products = [] } = req.body;
 
@@ -257,7 +288,7 @@ async function startServer() {
   });
 
   // POST /api/ai/chat
-  app.post('/api/ai/chat', async (req, res) => {
+  app.post('/api/ai/chat', requireAuth, async (req, res) => {
     const { message, context } = req.body;
     if (!message) {
       return res.status(400).json({ error: 'Message is required' });
@@ -337,7 +368,7 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
   });
 
   // POST /api/paypal/verify-subscription
-  app.post('/api/paypal/verify-subscription', async (req, res) => {
+  app.post('/api/paypal/verify-subscription', requireAuth, async (req, res) => {
     const { subscriptionId } = req.body;
     if (!subscriptionId) {
       return res.status(400).json({ error: 'subscriptionId is required' });
@@ -358,13 +389,16 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
         const subData = await resp.json();
         return res.json({ verified: resp.ok, data: subData });
       } catch (err: any) {
-        console.warn('PayPal live API verification notice:', err.message);
+        // Real PayPal keys are set, so never fall back to a fake "verified" answer.
+        console.warn('PayPal live API verification failed:', err.message);
+        return res.status(502).json({ verified: false, error: 'Could not reach PayPal to verify this subscription. Please try again.' });
       }
     }
 
-    // Default Sandbox / Mock verification response
+    // No PayPal keys are configured, so this is demo mode. The response is marked simulated.
     return res.json({
       verified: true,
+      simulated: true,
       data: {
         id: subscriptionId,
         status: 'ACTIVE',
@@ -380,7 +414,7 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
   });
 
   // POST /api/paypal/cancel-subscription
-  app.post('/api/paypal/cancel-subscription', async (req, res) => {
+  app.post('/api/paypal/cancel-subscription', requireAuth, async (req, res) => {
     const { subscriptionId, reason } = req.body;
     if (!subscriptionId) {
       return res.status(400).json({ error: 'subscriptionId is required' });
@@ -402,23 +436,60 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
         });
         return res.json({ success: resp.status === 204 || resp.ok });
       } catch (err: any) {
+        // Real PayPal keys are set, so never pretend the cancellation went through.
         console.warn('PayPal cancel API error:', err.message);
+        return res.status(502).json({ success: false, error: 'Could not reach PayPal to cancel this subscription. Please try again.' });
       }
     }
 
+    // No PayPal keys are configured, so this is demo mode.
     return res.json({ success: true, simulated: true });
   });
 
   // POST /api/paypal/webhook
   app.post('/api/paypal/webhook', async (req, res) => {
     const event = req.body;
-    console.log(`[PayPal Webhook] Event received: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
-    // Immediately acknowledge PayPal webhook
+    const clientId = process.env.PAYPAL_CLIENT_ID;
+    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+    const webhookId = process.env.PAYPAL_WEBHOOK_ID;
+    const mode = process.env.PAYPAL_MODE || 'sandbox';
+
+    if (clientId && clientSecret && clientId !== 'sb' && webhookId) {
+      // Ask PayPal to confirm the event really came from PayPal before trusting it.
+      try {
+        const { token, baseUrl } = await getPayPalAccessToken(clientId, clientSecret, mode);
+        const header = (name: string) => JSON.stringify(String(req.headers[name] || ''));
+        const rawBody = (req as any).rawBody || JSON.stringify(event);
+        const verifyBody = `{"auth_algo":${header('paypal-auth-algo')},"cert_url":${header('paypal-cert-url')},` +
+          `"transmission_id":${header('paypal-transmission-id')},"transmission_sig":${header('paypal-transmission-sig')},` +
+          `"transmission_time":${header('paypal-transmission-time')},"webhook_id":${JSON.stringify(webhookId)},` +
+          `"webhook_event":${rawBody}}`;
+        const resp = await fetch(`${baseUrl}/v1/notifications/verify-webhook-signature`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: verifyBody
+        });
+        const result = await resp.json().catch(() => ({}));
+        if (!resp.ok || result?.verification_status !== 'SUCCESS') {
+          console.warn(`[PayPal Webhook] Rejected event with an invalid signature (${event?.id || 'NO_ID'})`);
+          return res.status(400).json({ received: false, error: 'Invalid webhook signature' });
+        }
+      } catch (err: any) {
+        // Returning an error makes PayPal retry the delivery later.
+        console.warn('[PayPal Webhook] Could not verify signature:', err?.message || err);
+        return res.status(500).json({ received: false, error: 'Could not verify webhook signature' });
+      }
+      console.log(`[PayPal Webhook] Verified event: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
+    } else {
+      console.warn(`[PayPal Webhook] PayPal keys or PAYPAL_WEBHOOK_ID not set, so this event was not verified: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
+    }
+
+    // The event is acknowledged and logged. Subscription records are not yet updated from webhooks.
     res.status(200).json({ received: true });
   });
 
   // POST /api/paypal/simulate-webhook
-  app.post('/api/paypal/simulate-webhook', (req, res) => {
+  app.post('/api/paypal/simulate-webhook', requireAuth, (req, res) => {
     const { eventType = 'PAYMENT.SALE.COMPLETED', subscriptionId = 'I-SIMULATED-SUB' } = req.body;
     const mockEvent = {
       id: 'WH-' + Date.now(),

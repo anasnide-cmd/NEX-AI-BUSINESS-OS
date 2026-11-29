@@ -42,6 +42,7 @@ import {
   fetchCampaignConfig, 
   saveCampaignConfig 
 } from '@/services/founderFund';
+import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export default function FounderFundPage() {
   const { user, business, isAdmin } = useAuth();
@@ -89,7 +90,7 @@ export default function FounderFundPage() {
   const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
   const [likedDonationIds, setLikedDonationIds] = useState<string[]>([]);
 
-  const isFounder = user?.email === 'anasnide@gmail.com' || isAdmin;
+  const isFounder = user?.email === FOUNDER_ADMIN_EMAIL || isAdmin;
 
   // Initialize data
   useEffect(() => {
@@ -360,7 +361,7 @@ export default function FounderFundPage() {
                 <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded font-semibold border border-indigo-200 dark:border-indigo-900/50">
                   <UserCheck className="w-3 h-3" /> Founder & Lead Architect
                 </span>
-                <span className="text-xs text-zinc-400 dark:text-zinc-500">• anasnide@gmail.com</span>
+                <span className="text-xs text-zinc-400 dark:text-zinc-500">• {FOUNDER_ADMIN_EMAIL}</span>
               </div>
               <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-normal">
                 "{config.founderBio}"

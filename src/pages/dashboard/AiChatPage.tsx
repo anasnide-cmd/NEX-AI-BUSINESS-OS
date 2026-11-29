@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { scanAndSanitizeText, logDlpAuditEvent, DEFAULT_DLP_CONFIG } from '@/lib/dlp';
+import { authFetch } from '@/lib/api';
 
 interface Message {
   id: string;
@@ -73,7 +74,7 @@ export default function AiChatPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/ai/chat', {
+      const response = await authFetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -86,7 +87,7 @@ export default function AiChatPage() {
       });
 
       const data = await response.json();
-      const aiText = data.reply || 'I processed your request. How else can I assist with your business today?';
+      const aiText = data.reply || data.error || 'I processed your request. How else can I assist with your business today?';
 
       const aiResponse: Message = {
         id: (Date.now() + 1).toString(),

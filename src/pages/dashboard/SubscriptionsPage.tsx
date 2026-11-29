@@ -1,3 +1,4 @@
+import { authFetch } from '@/lib/api';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -104,7 +105,7 @@ export default function SubscriptionsPage() {
       const [subData, invData, cSubData] = await Promise.all([
         fetchMerchantSubscription(businessId, userId),
         fetchSubscriptionInvoices(businessId),
-        fetchCustomerSubscriptions(businessId)
+        fetchCustomerSubscriptions(businessId, userId)
       ]);
 
       setSubscription(subData);
@@ -193,7 +194,7 @@ export default function SubscriptionsPage() {
     setCancelling(true);
     try {
       // Call backend to notify PayPal
-      await fetch('/api/paypal/cancel-subscription', {
+      const cancelRes = await authFetch('/api/paypal/cancel-subscription', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -201,6 +202,11 @@ export default function SubscriptionsPage() {
           reason: `${cancelReason}: ${cancelNotes}`
         })
       });
+      const cancelData = await cancelRes.json().catch(() => ({}));
+      // Don't mark the plan cancelled here if PayPal didn't confirm it, or the customer keeps being billed.
+      if (!cancelRes.ok || cancelData?.success === false) {
+        throw new Error(cancelData?.error || 'PayPal did not confirm the cancellation');
+      }
 
       await cancelPayPalSubscription(
         businessId, 
@@ -222,7 +228,7 @@ export default function SubscriptionsPage() {
   const handleSimulateWebhook = async () => {
     setSimulatingWebhook(true);
     try {
-      const res = await fetch('/api/paypal/simulate-webhook', {
+      const res = await authFetch('/api/paypal/simulate-webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

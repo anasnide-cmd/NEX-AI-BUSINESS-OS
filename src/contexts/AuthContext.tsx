@@ -3,6 +3,7 @@ import { User } from 'firebase/auth';
 import { collection, query, where, onSnapshot, doc, getDoc, setDoc, serverTimestamp, limit } from 'firebase/firestore';
 import { db } from '@/services/firestore';
 import { subscribeToAuthChanges } from '@/services/auth';
+import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export interface Business {
   id: string;
@@ -43,7 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const userDocRef = doc(db, 'users', currentUser.uid);
           const userSnap = await getDoc(userDocRef);
-          const isFounderEmail = currentUser.email === 'anasnide@gmail.com';
+          const isFounderEmail = currentUser.email === FOUNDER_ADMIN_EMAIL;
           
           if (!userSnap.exists()) {
             const role = isFounderEmail ? 'Admin' : 'Merchant';
@@ -62,7 +63,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         } catch (err) {
           console.warn("Offline or network issue accessing user role document, falling back to local determination:", err);
-          const isFounderEmail = currentUser.email === 'anasnide@gmail.com';
+          const isFounderEmail = currentUser.email === FOUNDER_ADMIN_EMAIL;
           setUserRole(isFounderEmail ? 'Admin' : 'Merchant');
           setIsAdmin(isFounderEmail);
         }
