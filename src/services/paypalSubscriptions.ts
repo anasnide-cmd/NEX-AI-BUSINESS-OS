@@ -527,11 +527,14 @@ export async function fetchSubscriptionInvoices(businessId: string): Promise<Sub
 /**
  * Fetch customer subscriptions on the merchant's storefront
  */
-export async function fetchCustomerSubscriptions(businessId: string): Promise<CustomerStoreSubscription[]> {
+export async function fetchCustomerSubscriptions(businessId: string, userId: string): Promise<CustomerStoreSubscription[]> {
   try {
+    // Filtering by userId too is required by the Firestore rules, which only let a store's
+    // owner read its customer subscriptions.
     const q = query(
       collection(db, 'customer_subscriptions'),
-      where('businessId', '==', businessId)
+      where('businessId', '==', businessId),
+      where('userId', '==', userId)
     );
     const snap = await getDocs(q);
     if (!snap.empty) {

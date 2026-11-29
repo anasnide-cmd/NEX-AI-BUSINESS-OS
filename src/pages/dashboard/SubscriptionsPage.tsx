@@ -104,7 +104,7 @@ export default function SubscriptionsPage() {
       const [subData, invData, cSubData] = await Promise.all([
         fetchMerchantSubscription(businessId, userId),
         fetchSubscriptionInvoices(businessId),
-        fetchCustomerSubscriptions(businessId)
+        fetchCustomerSubscriptions(businessId, userId)
       ]);
 
       setSubscription(subData);
