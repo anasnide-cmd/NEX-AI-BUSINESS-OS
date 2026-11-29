@@ -114,6 +114,7 @@ export default function StorefrontPublicPage() {
         if (docSnap.exists()) {
           const bizData = { id: docSnap.id, ...docSnap.data() } as any;
           setBusiness(bizData);
+          document.title = `${bizData.name || 'Store'} | Online Store`;
 
           // Initialize AI Bot Welcome Message
           setChatMessages([
