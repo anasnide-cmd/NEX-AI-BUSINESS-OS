@@ -1,3 +1,4 @@
+import { authFetch } from '@/lib/api';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -193,7 +194,7 @@ export default function SubscriptionsPage() {
     setCancelling(true);
     try {
       // Call backend to notify PayPal
-      await fetch('/api/paypal/cancel-subscription', {
+      await authFetch('/api/paypal/cancel-subscription', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -222,7 +223,7 @@ export default function SubscriptionsPage() {
   const handleSimulateWebhook = async () => {
     setSimulatingWebhook(true);
     try {
-      const res = await fetch('/api/paypal/simulate-webhook', {
+      const res = await authFetch('/api/paypal/simulate-webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

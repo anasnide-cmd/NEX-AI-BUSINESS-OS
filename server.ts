@@ -2,6 +2,32 @@ import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
+import { initializeApp, getApps } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import firebaseConfig from './firebase-applet-config.json';
+
+// Firebase Admin is only used to verify the ID tokens that signed-in users send with API
+// calls. Verifying tokens needs just the project id, not a service account.
+if (getApps().length === 0) {
+  initializeApp({ projectId: firebaseConfig.projectId });
+}
+
+// Rejects API calls that don't carry a valid Firebase ID token from a signed-in user.
+async function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : '';
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Please sign in to use this feature.' });
+  }
+  try {
+    const decoded = await getAuth().verifyIdToken(token);
+    res.locals.uid = decoded.uid;
+    return next();
+  } catch (err: any) {
+    console.warn('Rejected API call with an invalid ID token:', err?.code || err?.message || err);
+    return res.status(401).json({ success: false, error: 'Your session has expired. Please sign in again.' });
+  }
+}
 
 let aiInstance: GoogleGenAI | null = null;
 function getGenAI(): GoogleGenAI | null {
@@ -142,7 +168,7 @@ async function startServer() {
   });
 
   // POST /api/ai/agent-run
-  app.post('/api/ai/agent-run', async (req, res) => {
+  app.post('/api/ai/agent-run', requireAuth, async (req, res) => {
     const startTime = Date.now();
     const { agentId, agentName, taskPrompt, systemInstruction, context, tone, temperature } = req.body;
 
@@ -197,7 +223,7 @@ async function startServer() {
   });
 
   // POST /api/ai/sync-workforce
-  app.post('/api/ai/sync-workforce', async (req, res) => {
+  app.post('/api/ai/sync-workforce', requireAuth, async (req, res) => {
     const startTime = Date.now();
     const { businessName = 'Your Business', businessDescription = '', products = [] } = req.body;
 
@@ -257,7 +283,7 @@ async function startServer() {
   });
 
   // POST /api/ai/chat
-  app.post('/api/ai/chat', async (req, res) => {
+  app.post('/api/ai/chat', requireAuth, async (req, res) => {
     const { message, context } = req.body;
     if (!message) {
       return res.status(400).json({ error: 'Message is required' });
@@ -337,7 +363,7 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
   });
 
   // POST /api/paypal/verify-subscription
-  app.post('/api/paypal/verify-subscription', async (req, res) => {
+  app.post('/api/paypal/verify-subscription', requireAuth, async (req, res) => {
     const { subscriptionId } = req.body;
     if (!subscriptionId) {
       return res.status(400).json({ error: 'subscriptionId is required' });
@@ -380,7 +406,7 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
   });
 
   // POST /api/paypal/cancel-subscription
-  app.post('/api/paypal/cancel-subscription', async (req, res) => {
+  app.post('/api/paypal/cancel-subscription', requireAuth, async (req, res) => {
     const { subscriptionId, reason } = req.body;
     if (!subscriptionId) {
       return res.status(400).json({ error: 'subscriptionId is required' });
@@ -418,7 +444,7 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
   });
 
   // POST /api/paypal/simulate-webhook
-  app.post('/api/paypal/simulate-webhook', (req, res) => {
+  app.post('/api/paypal/simulate-webhook', requireAuth, (req, res) => {
     const { eventType = 'PAYMENT.SALE.COMPLETED', subscriptionId = 'I-SIMULATED-SUB' } = req.body;
     const mockEvent = {
       id: 'WH-' + Date.now(),
