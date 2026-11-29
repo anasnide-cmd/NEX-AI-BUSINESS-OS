@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isSampleReview } from '@/lib/sampleContent';
 import { storeWhatsAppDigits } from '@/lib/whatsapp';
 import { 
   Store, Save, Layout, Palette, Type, Loader2, ExternalLink, Monitor, Smartphone, 
@@ -135,19 +136,18 @@ export default function StorefrontBuilderPage() {
         promoSubheadline: storedConfig.promoSubheadline || 'Enjoy 15% OFF on your first purchase.',
         promoCode: storedConfig.promoCode || 'WELCOME15',
         promoEndsInHours: storedConfig.promoEndsInHours || 24,
-        testimonialsEnabled: storedConfig.testimonialsEnabled ?? true,
-        testimonials: storedConfig.testimonials || [
-          { name: 'Ahmad Daniel', role: 'Verified Customer', text: 'Excellent service and super fast shipping!', rating: 5 },
-          { name: 'Sarah Lee', role: 'Repeat Buyer', text: 'Top notch product quality. Will definitely order again!', rating: 5 }
-        ],
+        testimonialsEnabled: storedConfig.testimonialsEnabled ?? false,
+        // Only the seller's own reviews; made-up samples from older versions are dropped.
+        testimonials: (storedConfig.testimonials || []).filter((t: any) => !isSampleReview(t)),
         faqEnabled: storedConfig.faqEnabled ?? true,
         faqs: storedConfig.faqs || [
           { question: 'How do I place an order?', answer: 'Browse our catalog, click Buy, or order directly via WhatsApp.' },
-          { question: 'What payment methods do you accept?', answer: 'We accept Online Banking (FPX), Credit Cards, and E-Wallets.' }
+          { question: 'What payment methods do you accept?', answer: 'Edit this answer to list the payment methods you actually accept.' }
         ],
         hoursEnabled: storedConfig.hoursEnabled ?? true,
-        businessHours: storedConfig.businessHours || 'Mon - Sun: 9:00 AM - 9:00 PM',
-        address: storedConfig.address || 'Kuala Lumpur, Malaysia',
+        businessHours: storedConfig.businessHours || '',
+        address: storedConfig.address || '',
+        shippingInfo: storedConfig.shippingInfo || '',
         whatsappPhone: storeWhatsAppDigits(storedConfig.whatsappPhone) ? storedConfig.whatsappPhone : '',
         aiWidgetEnabled: storedConfig.aiWidgetEnabled ?? true
       });
@@ -972,7 +972,7 @@ export default function StorefrontBuilderPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          const updated = [...(config.testimonials || []), { name: 'Customer Name', role: 'Verified Buyer', text: 'Great products and incredible service!', rating: 5 }];
+                          const updated = [...(config.testimonials || []), { name: '', role: 'Customer', text: '', rating: 5 }];
                           setConfig({ ...config, testimonials: updated });
                         }}
                         className="w-full text-xs h-8 border-dashed gap-1 text-zinc-600 hover:text-zinc-900"
@@ -1121,6 +1121,21 @@ export default function StorefrontBuilderPage() {
                       placeholder="e.g. Lot G-042, Mid Valley Megamall, Kuala Lumpur"
                       className="text-xs"
                     />
+                  </div>
+
+                  <div>
+                    <label htmlFor="shippingInfo" className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Delivery &amp; returns info
+                    </label>
+                    <textarea
+                      id="shippingInfo"
+                      value={config.shippingInfo || ''}
+                      onChange={(e) => setConfig({ ...config, shippingInfo: e.target.value.slice(0, 500) })}
+                      placeholder="e.g. Postage RM8 (West Malaysia), RM15 (Sabah/Sarawak). Ships in 1-2 working days. Returns within 7 days if unused."
+                      rows={3}
+                      className="w-full rounded-md border border-zinc-200 px-3 py-2 text-xs"
+                    />
+                    <p className="text-[12px] text-zinc-500 mt-1">The store assistant quotes this when shoppers ask about delivery.</p>
                   </div>
                 </div>
               </div>

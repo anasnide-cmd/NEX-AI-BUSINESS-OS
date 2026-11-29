@@ -31,6 +31,7 @@ export interface NichePreset {
   businessHours: string;
   address: string;
   whatsappPhone: string;
+  shippingInfo?: string;
   aiWidgetEnabled: boolean;
 }
 
@@ -62,11 +63,9 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     promoSubheadline: 'Enjoy 20% OFF on all modern streetwear & accessories this week.',
     promoCode: 'STYLE20',
     promoEndsInHours: 48,
-    testimonialsEnabled: true,
-    testimonials: [
-      { name: 'Siti Sarah', role: 'Verified Shopper', text: 'The fabric texture and fit exceed expectations. Arrived in a beautiful box!', rating: 5 },
-      { name: 'Alex Wong', role: 'Regular Customer', text: 'Fast delivery to KL and super easy size exchange process.', rating: 5 }
-    ],
+    testimonialsEnabled: false,
+    // Add real customer reviews here; presets don't ship made-up ones.
+    testimonials: [],
     faqEnabled: true,
     faqs: [
       { question: 'What is your size exchange policy?', answer: 'We offer free size exchanges within 30 days of purchase for unworn items with tags attached.' },
@@ -105,11 +104,9 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     promoSubheadline: 'Save RM 15 on our best-selling Signature Family Platter!',
     promoCode: 'FEAST15',
     promoEndsInHours: 24,
-    testimonialsEnabled: true,
-    testimonials: [
-      { name: 'Ahmad Daniel', role: 'Foodie', text: 'The Sambal is unmatched! Always hot and fresh when delivered.', rating: 5 },
-      { name: 'Michelle Lee', role: 'Local Guide', text: 'Super easy WhatsApp ordering system and generous portion sizes.', rating: 5 }
-    ],
+    testimonialsEnabled: false,
+    // Add real customer reviews here; presets don't ship made-up ones.
+    testimonials: [],
     faqEnabled: true,
     faqs: [
       { question: 'Do you accept corporate & party catering orders?', answer: 'Yes! We cater for office lunches and private events. Please message us 24h in advance.' },
@@ -148,11 +145,9 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     promoSubheadline: 'Claim an instant RM 100 voucher on noise-canceling headphones & smartwatches.',
     promoCode: 'CYBER100',
     promoEndsInHours: 12,
-    testimonialsEnabled: true,
-    testimonials: [
-      { name: 'Kevin Tan', role: 'Software Engineer', text: 'Original product verified with official warranty card. Unbeatable speed!', rating: 5 },
-      { name: 'Priya Nair', role: 'Tech Enthusiast', text: 'AI assistant helped me choose the correct charger voltage for my laptop.', rating: 5 }
-    ],
+    testimonialsEnabled: false,
+    // Add real customer reviews here; presets don't ship made-up ones.
+    testimonials: [],
     faqEnabled: true,
     faqs: [
       { question: 'How do I register product warranty?', answer: 'Your digital invoice serves as proof of warranty. Just save your order number!' },
@@ -191,11 +186,9 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     promoSubheadline: 'Save 30% on our 3-step serum and moisturizer glow combo.',
     promoCode: 'GLOW30',
     promoEndsInHours: 72,
-    testimonialsEnabled: true,
-    testimonials: [
-      { name: 'Farah Nadia', role: 'Skincare Blogger', text: 'My skin tone cleared up in just 10 days! Absolutely obsessed with the serum.', rating: 5 },
-      { name: 'Chloe Lim', role: 'Verified Buyer', text: 'Smells heavenly and feels so calming on sensitive skin.', rating: 5 }
-    ],
+    testimonialsEnabled: false,
+    // Add real customer reviews here; presets don't ship made-up ones.
+    testimonials: [],
     faqEnabled: true,
     faqs: [
       { question: 'Are these products safe for sensitive eczema-prone skin?', answer: 'Yes! All products are 100% fragrance-free, paraben-free, and tested on sensitive skin.' },
@@ -234,11 +227,9 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     promoSubheadline: 'Receive 15% off your first 3 months of comprehensive advisory.',
     promoCode: 'ADVISE15',
     promoEndsInHours: 120,
-    testimonialsEnabled: true,
-    testimonials: [
-      { name: 'Dato’ Ramesh', role: 'Managing Director', text: 'Their financial restructuring audit saved our company over RM 250,000 annually.', rating: 5 },
-      { name: 'Grace Ooi', role: 'Founder, Tech startup', text: 'Extremely professional team that delivered ahead of target milestones.', rating: 5 }
-    ],
+    testimonialsEnabled: false,
+    // Add real customer reviews here; presets don't ship made-up ones.
+    testimonials: [],
     faqEnabled: true,
     faqs: [
       { question: 'How do we initiate an engagement?', answer: 'Click "Book Free Discovery Call" or message us on WhatsApp to set up a consultation.' },
@@ -277,11 +268,9 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     promoSubheadline: 'Limited edition ceramic vase series now open for pre-order.',
     promoCode: 'CRAFT10',
     promoEndsInHours: 36,
-    testimonialsEnabled: true,
-    testimonials: [
-      { name: 'Aisha Rosli', role: 'Interior Stylist', text: 'The candle scent fills the entire living room! So therapeutic and gorgeous packaging.', rating: 5 },
-      { name: 'David Miller', role: 'Art Collector', text: 'You can feel the human touch in every curve of the ceramic mug.', rating: 5 }
-    ],
+    testimonialsEnabled: false,
+    // Add real customer reviews here; presets don't ship made-up ones.
+    testimonials: [],
     faqEnabled: true,
     faqs: [
       { question: 'Can I order a customized gift box for weddings?', answer: 'Yes! We love custom commissions. Send us your requirements on WhatsApp.' },
@@ -320,11 +309,9 @@ export const NICHE_PRESETS: Record<string, NichePreset> = {
     promoSubheadline: 'Free nationwide container transport on orders exceeding 200 cartons.',
     promoCode: 'BULKFREIGHT',
     promoEndsInHours: 168,
-    testimonialsEnabled: true,
-    testimonials: [
-      { name: 'Steven Leong', role: 'Supply Chain Manager', text: 'Consistent monthly deliveries without stockouts. Their B2B credit terms helped our cash flow.', rating: 5 },
-      { name: 'Zainab Abdullah', role: 'Procurement Officer', text: 'Prompt quotation responses and official spec sheets provided on demand.', rating: 5 }
-    ],
+    testimonialsEnabled: false,
+    // Add real customer reviews here; presets don't ship made-up ones.
+    testimonials: [],
     faqEnabled: true,
     faqs: [
       { question: 'What is the Minimum Order Quantity (MOQ)?', answer: 'MOQs depend on SKU category; standard carton boxes start at 50 pieces.' },

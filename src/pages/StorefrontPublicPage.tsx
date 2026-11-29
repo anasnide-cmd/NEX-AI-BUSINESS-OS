@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isSampleReview } from '@/lib/sampleContent';
 import { useParams, Link } from 'react-router-dom';
 import {
   Store, Loader2, MessageSquare, CheckCircle2, Star, Clock, Phone, MapPin,
@@ -117,7 +118,7 @@ export default function StorefrontPublicPage() {
           setChatMessages([
             {
               sender: 'bot',
-              text: `👋 Hello! Welcome to ${bizData.name}. I am your AI Store Concierge. How can I help you today? Ask me about our products, delivery, or operating hours!`,
+              text: `👋 Hello! Welcome to ${bizData.name}. I can answer quick questions about our products, location, opening hours and how to contact us.`,
               time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             }
           ]);
@@ -155,28 +156,35 @@ export default function StorefrontPublicPage() {
     setIsBotThinking(true);
 
     try {
-      // Intelligent response generation based on store inventory & config
-      await new Promise(res => setTimeout(res, 1200));
+      // Simple keyword answers that only repeat what the store has entered. It never invents
+      // promises (delivery times, free shipping) on the seller's behalf.
+      await new Promise(res => setTimeout(res, 400));
+      const cfg = business?.storefrontConfig || {};
+      const waDigits = storeWhatsAppDigits(cfg.whatsappPhone);
+      const contactLine = waDigits ? `Message us on WhatsApp at +${waDigits}.` : `Please use the contact details on this page.`;
 
       const lower = userText.toLowerCase();
       let botResponse = `Thank you for asking! `;
 
       if (lower.includes('hour') || lower.includes('open') || lower.includes('time') || lower.includes('location') || lower.includes('address')) {
-        botResponse += `Our store operates at: ${business?.storefrontConfig?.address || 'Kuala Lumpur, Malaysia'}. Hours: ${business?.storefrontConfig?.businessHours || 'Mon - Sun 10AM - 9PM'}.`;
+        const parts = [
+          cfg.address ? `We're at: ${cfg.address}.` : '',
+          cfg.businessHours ? `Hours: ${cfg.businessHours}.` : ''
+        ].filter(Boolean);
+        botResponse += parts.length ? parts.join(' ') : `The store hasn't listed its address or hours yet. ${contactLine}`;
       } else if (lower.includes('product') || lower.includes('item') || lower.includes('buy') || lower.includes('catalog') || lower.includes('price')) {
         if (products.length > 0) {
           const top3 = products.slice(0, 3).map(p => `• ${p.name} (RM ${(p.price || 0).toFixed(2)})`).join('\n');
-          botResponse += `We currently have ${products.length} featured items in stock!\n\nTop featured picks:\n${top3}\n\nClick any item card to place a order directly or chat with us on WhatsApp!`;
+          botResponse += `We have ${products.length} item${products.length === 1 ? '' : 's'} listed.\n\nA few of them:\n${top3}\n\nTap any item to see details and order.`;
         } else {
-          botResponse += `We are currently updating our latest catalog! Check back shortly or contact our team on WhatsApp.`;
+          botResponse += `We haven't listed products yet. ${contactLine}`;
         }
       } else if (lower.includes('delivery') || lower.includes('ship') || lower.includes('return') || lower.includes('postage')) {
-        botResponse += `We offer fast nationwide shipping! ${business?.storefrontConfig?.announcementText || 'Free express delivery options available.'}`;
+        botResponse += cfg.shippingInfo ? String(cfg.shippingInfo) : `Please ask the store about delivery, postage and returns. ${contactLine}`;
       } else if (lower.includes('whatsapp') || lower.includes('contact') || lower.includes('phone') || lower.includes('call')) {
-        const waDigits = storeWhatsAppDigits(business?.storefrontConfig?.whatsappPhone);
-        botResponse += waDigits ? `You can reach us directly on WhatsApp at +${waDigits}.` : `You can reach us through the contact details on this page.`;
+        botResponse += contactLine;
       } else {
-        botResponse += `At ${business?.name || 'our store'}, we are committed to top quality and fast service. Feel free to explore our product list below, or click "Buy via WhatsApp" for direct order processing!`;
+        botResponse += `I can only answer simple questions about products, location, hours and contact. For anything else: ${contactLine}`;
       }
 
       setChatMessages(prev => [
@@ -230,6 +238,8 @@ export default function StorefrontPublicPage() {
     aiWidgetEnabled: true
   };
 
+  // Hide made-up sample reviews that older versions put into storefront settings.
+  const realReviews = (config.testimonials || []).filter((t: any) => !isSampleReview(t));
   const isDark = config.themeMode === 'dark';
   const isCream = config.themeMode === 'cream';
 
@@ -635,7 +645,7 @@ export default function StorefrontPublicPage() {
       </section>
 
       {/* 7. Customer Testimonials */}
-      {config.testimonialsEnabled && config.testimonials?.length > 0 && (
+      {config.testimonialsEnabled && realReviews.length > 0 && (
         <section className={`px-6 py-16 border-t ${
           isDark ? 'border-zinc-800 bg-zinc-900/30' : 'border-zinc-200/60 bg-zinc-100/50'
         }`}>
@@ -646,7 +656,7 @@ export default function StorefrontPublicPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {config.testimonials.map((t: any, idx: number) => (
+              {realReviews.map((t: any, idx: number) => (
                 <div key={idx} className="p-6 bg-white rounded-2xl border border-zinc-200 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
@@ -723,7 +733,7 @@ export default function StorefrontPublicPage() {
                 <Bot className="w-6 h-6 text-emerald-400" />
                 <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full absolute -top-1 -right-1 ring-2 ring-zinc-900 animate-pulse" />
               </div>
-              <span className="text-xs font-bold pr-1">Ask AI Assistant</span>
+              <span className="text-xs font-bold pr-1">Ask a question</span>
             </button>
           ) : (
             <div className="w-[360px] sm:w-[400px] h-[520px] bg-white rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
@@ -735,7 +745,7 @@ export default function StorefrontPublicPage() {
                   </div>
                   <div>
                     <h4 className="text-xs font-bold flex items-center gap-1.5">
-                      {business.name} AI Concierge <Sparkles className="w-3 h-3 text-emerald-400" />
+                      {business.name} Assistant <Sparkles className="w-3 h-3 text-emerald-400" />
                     </h4>
                     <p className="text-[10px] text-zinc-400">Real-time storefront shopping assistant</p>
                   </div>
@@ -767,7 +777,7 @@ export default function StorefrontPublicPage() {
                 {isBotThinking && (
                   <div className="flex items-center gap-2 text-zinc-400 italic text-[11px] p-2">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                    <span>AI Concierge is typing...</span>
+                    <span>Assistant is typing...</span>
                   </div>
                 )}
               </div>
