@@ -22,7 +22,8 @@ NEX helps small online sellers run their business from one dashboard. A merchant
 ## Project layout
 
 ```
-server.ts                   Express API (AI, PayPal) and static hosting
+server.ts                   Express API (AI) and static hosting
+server/                     PayPal plans, webhooks, storefront checkout, Firebase Admin
 firestore.rules             Firestore security rules
 firebase-applet-config.json Firebase web config (public values)
 src/
@@ -52,6 +53,15 @@ npm run dev            # http://localhost:3000
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | Real PayPal calls. Without them, PayPal runs in demo mode and responses are marked `simulated`. |
 | `PAYPAL_WEBHOOK_ID` | Verifying that webhook events really come from PayPal |
 | `PAYPAL_MODE` | `sandbox` or `live` |
+| `FIREBASE_SERVICE_ACCOUNT_KEY` | Lets the server write to Firestore. Needed for plan upgrades, PayPal webhooks and storefront checkout. |
+| `PAYPAL_PLAN_<PLAN>_<CYCLE>` | Real PayPal plan ids, for example `PAYPAL_PLAN_GROWTH_MONTHLY` |
+
+### Payments
+
+- **Plans:** the merchant approves a subscription in PayPal, then the server checks it with PayPal and activates the plan. The browser can't write plans (the Firestore rules block it).
+- **Webhooks:** point a PayPal webhook at `/api/paypal/webhook` and set `PAYPAL_WEBHOOK_ID`. Renewals, cancellations, suspensions and refunds then update Firestore automatically.
+- **Storefront checkout:** when PayPal keys and the service account are set, shoppers can pay with PayPal or card from the product page. Prices are read from Firestore on the server. Without them, the storefront offers WhatsApp ordering only.
+- **Demo mode:** with no PayPal keys, plan checkout shows a sandbox shortcut button and responses are marked `simulated`.
 
 ## Building and deploying
 

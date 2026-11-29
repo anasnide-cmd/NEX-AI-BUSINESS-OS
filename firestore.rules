@@ -26,11 +26,14 @@ service cloud.firestore {
       allow read: if true;
     }
     
+    // The paid plan (the subscription field) is written only by the server after PayPal
+    // confirms payment, so owners can edit everything else but not that field.
     match /businesses/{businessId} {
       allow read: if true;
       allow delete: if isOwner(resource.data.userId) || isAdmin();
-      allow create: if isOwner(request.resource.data.userId);
-      allow update: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId) && !('subscription' in request.resource.data);
+      allow update: if isAdmin() || (isOwner(resource.data.userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subscription', 'userId']));
     }
     
     match /products/{productId} {
@@ -100,14 +103,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Merchant plans and invoices are written only by the server (which bypasses these rules)
+    // after PayPal confirms payment. Owners can read their own.
     match /subscriptions/{subscriptionId} {
-      allow read, delete: if (resource != null && isOwner(resource.data.userId)) || isAdmin();
-      allow create: if isOwner(request.resource.data.userId) || isAdmin();
-      allow update: if (resource != null && isOwner(resource.data.userId)) || isAdmin();
+      allow read: if (resource != null && isOwner(resource.data.userId)) || isAdmin();
+      allow write: if isAdmin();
 
       match /invoices/{invoiceId} {
-        allow read, create: if isOwner(get(/databases/$(database)/documents/subscriptions/$(subscriptionId)).data.userId) || isAdmin();
-        allow update, delete: if isAdmin();
+        allow read: if isOwner(get(/databases/$(database)/documents/subscriptions/$(subscriptionId)).data.userId) || isAdmin();
+        allow write: if isAdmin();
       }
     }
 

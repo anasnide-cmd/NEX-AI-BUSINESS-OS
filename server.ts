@@ -2,15 +2,9 @@ import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
-import { initializeApp, getApps } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import firebaseConfig from './firebase-applet-config.json';
-
-// Firebase Admin is only used to verify the ID tokens that signed-in users send with API
-// calls. Verifying tokens needs just the project id, not a service account.
-if (getApps().length === 0) {
-  initializeApp({ projectId: firebaseConfig.projectId });
-}
+import { adminAuth } from './server/firebaseAdmin';
+import { registerSubscriptionRoutes } from './server/subscriptionRoutes';
+import { registerCheckoutRoutes } from './server/checkoutRoutes';
 
 // Rejects API calls that don't carry a valid Firebase ID token from a signed-in user.
 async function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
@@ -20,7 +14,7 @@ async function requireAuth(req: express.Request, res: express.Response, next: ex
     return res.status(401).json({ success: false, error: 'Please sign in to use this feature.' });
   }
   try {
-    const decoded = await getAuth().verifyIdToken(token);
+    const decoded = await adminAuth.verifyIdToken(token);
     res.locals.uid = decoded.uid;
     return next();
   } catch (err: any) {
@@ -157,6 +151,8 @@ Based on your instructions, ${agentName} has analyzed the provided parameters. T
 
 async function startServer() {
   const app = express();
+  // Cloud Run sits behind Google's proxy; trust X-Forwarded-For so req.ip is the visitor's IP.
+  app.set('trust proxy', true);
   const PORT = 3000;
 
   // Body parsing middleware
@@ -333,177 +329,11 @@ Here is the recommended action plan for ${context?.businessName || 'your busines
     });
   });
 
-  // --- PAYPAL SUBSCRIPTIONS API ROUTES ---
+  // PayPal plans, subscriptions and webhooks (server/subscriptionRoutes.ts)
+  registerSubscriptionRoutes(app, requireAuth);
 
-  // Helper: Retrieve PayPal REST OAuth Access Token
-  async function getPayPalAccessToken(clientId: string, clientSecret: string, mode: string = 'sandbox') {
-    const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-    const baseUrl = mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
-    const response = await fetch(`${baseUrl}/v1/oauth2/token`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Basic ${auth}`,
-        'Content-Type': 'application/x-www-form-urlencoded'
-      },
-      body: 'grant_type=client_credentials'
-    });
-    if (!response.ok) {
-      throw new Error(`PayPal authentication failed: ${response.statusText}`);
-    }
-    const data = await response.json();
-    return { token: data.access_token, baseUrl };
-  }
-
-  // GET /api/paypal/config
-  app.get('/api/paypal/config', (req, res) => {
-    const clientId = process.env.PAYPAL_CLIENT_ID || 'sb';
-    const mode = process.env.PAYPAL_MODE || 'sandbox';
-    res.json({
-      clientId: clientId === 'sb' ? 'sb' : clientId,
-      mode,
-      currency: 'MYR',
-      webhookConfigured: Boolean(process.env.PAYPAL_WEBHOOK_ID),
-      isDefaultSandbox: !process.env.PAYPAL_CLIENT_ID || process.env.PAYPAL_CLIENT_ID === 'sb'
-    });
-  });
-
-  // POST /api/paypal/verify-subscription
-  app.post('/api/paypal/verify-subscription', requireAuth, async (req, res) => {
-    const { subscriptionId } = req.body;
-    if (!subscriptionId) {
-      return res.status(400).json({ error: 'subscriptionId is required' });
-    }
-    const clientId = process.env.PAYPAL_CLIENT_ID;
-    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-    const mode = process.env.PAYPAL_MODE || 'sandbox';
-
-    if (clientId && clientSecret && clientId !== 'sb') {
-      try {
-        const { token, baseUrl } = await getPayPalAccessToken(clientId, clientSecret, mode);
-        const resp = await fetch(`${baseUrl}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        });
-        const subData = await resp.json();
-        return res.json({ verified: resp.ok, data: subData });
-      } catch (err: any) {
-        // Real PayPal keys are set, so never fall back to a fake "verified" answer.
-        console.warn('PayPal live API verification failed:', err.message);
-        return res.status(502).json({ verified: false, error: 'Could not reach PayPal to verify this subscription. Please try again.' });
-      }
-    }
-
-    // No PayPal keys are configured, so this is demo mode. The response is marked simulated.
-    return res.json({
-      verified: true,
-      simulated: true,
-      data: {
-        id: subscriptionId,
-        status: 'ACTIVE',
-        status_update_time: new Date().toISOString(),
-        plan_id: 'P-GROWTH-MYR-M',
-        start_time: new Date().toISOString(),
-        subscriber: {
-          email_address: 'payer-buyer@sandbox.paypal.com',
-          payer_id: 'PAYER-' + Math.random().toString(36).substring(2, 8).toUpperCase()
-        }
-      }
-    });
-  });
-
-  // POST /api/paypal/cancel-subscription
-  app.post('/api/paypal/cancel-subscription', requireAuth, async (req, res) => {
-    const { subscriptionId, reason } = req.body;
-    if (!subscriptionId) {
-      return res.status(400).json({ error: 'subscriptionId is required' });
-    }
-    const clientId = process.env.PAYPAL_CLIENT_ID;
-    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-    const mode = process.env.PAYPAL_MODE || 'sandbox';
-
-    if (clientId && clientSecret && clientId !== 'sb') {
-      try {
-        const { token, baseUrl } = await getPayPalAccessToken(clientId, clientSecret, mode);
-        const resp = await fetch(`${baseUrl}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ reason: reason || 'Customer requested cancellation' })
-        });
-        return res.json({ success: resp.status === 204 || resp.ok });
-      } catch (err: any) {
-        // Real PayPal keys are set, so never pretend the cancellation went through.
-        console.warn('PayPal cancel API error:', err.message);
-        return res.status(502).json({ success: false, error: 'Could not reach PayPal to cancel this subscription. Please try again.' });
-      }
-    }
-
-    // No PayPal keys are configured, so this is demo mode.
-    return res.json({ success: true, simulated: true });
-  });
-
-  // POST /api/paypal/webhook
-  app.post('/api/paypal/webhook', async (req, res) => {
-    const event = req.body;
-    const clientId = process.env.PAYPAL_CLIENT_ID;
-    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-    const webhookId = process.env.PAYPAL_WEBHOOK_ID;
-    const mode = process.env.PAYPAL_MODE || 'sandbox';
-
-    if (clientId && clientSecret && clientId !== 'sb' && webhookId) {
-      // Ask PayPal to confirm the event really came from PayPal before trusting it.
-      try {
-        const { token, baseUrl } = await getPayPalAccessToken(clientId, clientSecret, mode);
-        const header = (name: string) => JSON.stringify(String(req.headers[name] || ''));
-        const rawBody = (req as any).rawBody || JSON.stringify(event);
-        const verifyBody = `{"auth_algo":${header('paypal-auth-algo')},"cert_url":${header('paypal-cert-url')},` +
-          `"transmission_id":${header('paypal-transmission-id')},"transmission_sig":${header('paypal-transmission-sig')},` +
-          `"transmission_time":${header('paypal-transmission-time')},"webhook_id":${JSON.stringify(webhookId)},` +
-          `"webhook_event":${rawBody}}`;
-        const resp = await fetch(`${baseUrl}/v1/notifications/verify-webhook-signature`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: verifyBody
-        });
-        const result = await resp.json().catch(() => ({}));
-        if (!resp.ok || result?.verification_status !== 'SUCCESS') {
-          console.warn(`[PayPal Webhook] Rejected event with an invalid signature (${event?.id || 'NO_ID'})`);
-          return res.status(400).json({ received: false, error: 'Invalid webhook signature' });
-        }
-      } catch (err: any) {
-        // Returning an error makes PayPal retry the delivery later.
-        console.warn('[PayPal Webhook] Could not verify signature:', err?.message || err);
-        return res.status(500).json({ received: false, error: 'Could not verify webhook signature' });
-      }
-      console.log(`[PayPal Webhook] Verified event: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
-    } else {
-      console.warn(`[PayPal Webhook] PayPal keys or PAYPAL_WEBHOOK_ID not set, so this event was not verified: ${event?.event_type || 'UNKNOWN'} (${event?.id || 'NO_ID'})`);
-    }
-
-    // The event is acknowledged and logged. Subscription records are not yet updated from webhooks.
-    res.status(200).json({ received: true });
-  });
-
-  // POST /api/paypal/simulate-webhook
-  app.post('/api/paypal/simulate-webhook', requireAuth, (req, res) => {
-    const { eventType = 'PAYMENT.SALE.COMPLETED', subscriptionId = 'I-SIMULATED-SUB' } = req.body;
-    const mockEvent = {
-      id: 'WH-' + Date.now(),
-      event_type: eventType,
-      resource_type: 'subscription',
-      create_time: new Date().toISOString(),
-      resource: {
-        id: subscriptionId,
-        status: eventType === 'BILLING.SUBSCRIPTION.CANCELLED' ? 'CANCELLED' : 'ACTIVE',
-        amount: { total: '99.00', currency: 'MYR' }
-      }
-    };
-    return res.json({ success: true, event: mockEvent });
-  });
+  // Storefront checkout (server/checkoutRoutes.ts)
+  registerCheckoutRoutes(app);
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {

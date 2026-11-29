@@ -180,7 +180,7 @@ export default function OrdersPage() {
                     <td className="px-6 py-4 text-zinc-600">{order.items || '-'}</td>
                     <td className="px-6 py-4">
                       <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium
-                        ${order.status === 'Completed' ? 'bg-emerald-50 text-emerald-700' : 
+                        ${order.status === 'Completed' || order.status === 'Paid' ? 'bg-emerald-50 text-emerald-700' : 
                           order.status === 'Processing' ? 'bg-blue-50 text-blue-700' : 
                           'bg-zinc-100 text-zinc-700'}`}>
                         {order.status}

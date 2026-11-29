@@ -76,7 +76,10 @@ export default function SubscriptionsPage() {
     clientId: 'sb',
     clientSecret: '',
     mode: 'sandbox' as 'sandbox' | 'live',
-    webhookUrl: `${window.location.origin}/api/paypal/webhook`
+    webhookUrl: `${window.location.origin}/api/paypal/webhook`,
+    // Demo mode (no PayPal keys on the server) shows the sandbox shortcut button.
+    demoMode: true,
+    planIds: {} as Record<string, string>
   });
   const [simulatedWebhookEvent, setSimulatedWebhookEvent] = useState<'PAYMENT.SALE.COMPLETED' | 'BILLING.SUBSCRIPTION.ACTIVATED' | 'BILLING.SUBSCRIPTION.CANCELLED'>('PAYMENT.SALE.COMPLETED');
   const [webhookLog, setWebhookLog] = useState<any[]>([]);
@@ -120,7 +123,9 @@ export default function SubscriptionsPage() {
           setPaypalConfig(prev => ({
             ...prev,
             clientId: cfg.clientId || 'sb',
-            mode: cfg.mode || 'sandbox'
+            mode: cfg.mode || 'sandbox',
+            demoMode: cfg.demoMode !== false,
+            planIds: cfg.planIds || {}
           }));
         }
       } catch (err) {
@@ -150,11 +155,7 @@ export default function SubscriptionsPage() {
       const updated = await activatePayPalSubscription(businessId, userId, {
         planId: selectedPlanForCheckout.id,
         billingCycle,
-        paypalSubscriptionId: subscriptionId,
-        paypalPayerEmail: payerData?.payerEmail,
-        paypalPayerId: payerData?.payerId,
-        amount: billingCycle === 'yearly' ? selectedPlanForCheckout.yearlyPrice : selectedPlanForCheckout.monthlyPrice,
-        currency: selectedPlanForCheckout.currency
+        paypalSubscriptionId: subscriptionId
       });
 
       setSubscription(updated);
@@ -166,9 +167,9 @@ export default function SubscriptionsPage() {
       // Refresh invoices
       const updatedInvoices = await fetchSubscriptionInvoices(businessId);
       setInvoices(updatedInvoices);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Activation error:", err);
-      toastError("Activation Failed", "Could not record PayPal subscription update.");
+      toastError("Activation Failed", err?.message || "Could not record PayPal subscription update.");
     }
   };
 
@@ -184,8 +185,8 @@ export default function SubscriptionsPage() {
           ? "Your subscription will automatically renew via PayPal." 
           : "Auto-renew has been paused. Your access remains active until the end of the current period."
       );
-    } catch (err) {
-      toastError("Update Failed", "Could not change auto-renew setting.");
+    } catch (err: any) {
+      toastError("Update Failed", err?.message || "Could not change auto-renew setting.");
     }
   };
 
@@ -193,33 +194,18 @@ export default function SubscriptionsPage() {
     if (!subscription) return;
     setCancelling(true);
     try {
-      // Call backend to notify PayPal
-      const cancelRes = await authFetch('/api/paypal/cancel-subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subscriptionId: subscription.paypalSubscriptionId,
-          reason: `${cancelReason}: ${cancelNotes}`
-        })
-      });
-      const cancelData = await cancelRes.json().catch(() => ({}));
-      // Don't mark the plan cancelled here if PayPal didn't confirm it, or the customer keeps being billed.
-      if (!cancelRes.ok || cancelData?.success === false) {
-        throw new Error(cancelData?.error || 'PayPal did not confirm the cancellation');
-      }
-
+      // The server cancels at PayPal and records it; it throws if PayPal didn't confirm.
       await cancelPayPalSubscription(
-        businessId, 
-        userId, 
-        subscription.paypalSubscriptionId, 
+        businessId,
+        subscription.paypalSubscriptionId,
         `${cancelReason}: ${cancelNotes}`
       );
 
       setSubscription(prev => prev ? ({ ...prev, status: 'cancelled', autoRenew: false }) : null);
       setIsCancelModalOpen(false);
       toastSuccess("Subscription Cancelled", "Your plan has been cancelled. Your access remains active until the end of your billing cycle.");
-    } catch (err) {
-      toastError("Cancellation Error", "Could not cancel subscription. Please try again.");
+    } catch (err: any) {
+      toastError("Cancellation Error", err?.message || "Could not cancel subscription. Please try again.");
     } finally {
       setCancelling(false);
     }
@@ -1088,7 +1074,12 @@ export default function SubscriptionsPage() {
 
               <PayPalSubscriptionButton
                 planId={selectedPlanForCheckout.id}
-                payPalPlanId={billingCycle === 'yearly' ? selectedPlanForCheckout.paypalPlanIdYearly : selectedPlanForCheckout.paypalPlanIdMonthly}
+                payPalPlanId={
+                  paypalConfig.planIds?.[`${selectedPlanForCheckout.id}_${billingCycle}`] ||
+                  (billingCycle === 'yearly' ? selectedPlanForCheckout.paypalPlanIdYearly : selectedPlanForCheckout.paypalPlanIdMonthly)
+                }
+                customId={businessId}
+                demoMode={paypalConfig.demoMode}
                 planName={selectedPlanForCheckout.name}
                 amount={billingCycle === 'yearly' ? selectedPlanForCheckout.yearlyPrice : selectedPlanForCheckout.monthlyPrice}
                 currency={selectedPlanForCheckout.currency}

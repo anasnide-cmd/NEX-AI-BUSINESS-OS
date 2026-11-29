@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
+import { countsAsRevenue } from '@/lib/orders';
 
 export default function AnalyticsPage() {
   const { user, business } = useAuth();
@@ -89,8 +90,9 @@ export default function AnalyticsPage() {
     try {
       const ordersQ = query(collection(db, 'orders'), where('userId', '==', user.uid));
       const ordersSnap = await getDocs(ordersQ);
-      orderCount = ordersSnap.size;
-      ordersSnap.docs.forEach(doc => {
+      const paidOrders = ordersSnap.docs.filter(doc => countsAsRevenue(doc.data()));
+      orderCount = paidOrders.length;
+      paidOrders.forEach(doc => {
         revenue += Number(doc.data().total) || 0;
       });
     } catch (err) {

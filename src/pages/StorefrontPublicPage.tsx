@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { db } from '@/services/firestore';
 import { doc, getDoc, collection, query, where, getDocs, setDoc, deleteDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { PayPalSubscriptionButton } from '@/components/PayPalSubscriptionButton';
+import { StorefrontCheckout } from '@/components/StorefrontCheckout';
 
 export default function StorefrontPublicPage() {
   const { businessId } = useParams<{ businessId: string }>();
@@ -25,6 +26,21 @@ export default function StorefrontPublicPage() {
   const [subscriberEmail, setSubscriberEmail] = useState('');
   const [subscriptionSuccess, setSubscriptionSuccess] = useState(false);
   const [confirmedSubscriptionId, setConfirmedSubscriptionId] = useState<string | null>(null);
+  // Online checkout is on only when the server has PayPal keys and Firestore access.
+  const [checkoutConfig, setCheckoutConfig] = useState<{ enabled: boolean; clientId: string }>({ enabled: false, clientId: '' });
+  // Storefront subscriptions use demo PayPal plans, so they are offered only in demo mode.
+  const [paypalDemoMode, setPaypalDemoMode] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/storefront/checkout-config')
+      .then(r => (r.ok ? r.json() : null))
+      .then(cfg => { if (cfg) setCheckoutConfig({ enabled: Boolean(cfg.enabled), clientId: cfg.clientId || '' }); })
+      .catch(() => {});
+    fetch('/api/paypal/config')
+      .then(r => (r.ok ? r.json() : null))
+      .then(cfg => { if (cfg) setPaypalDemoMode(cfg.demoMode !== false); })
+      .catch(() => {});
+  }, []);
 
   // AI Concierge Chat Widget state
   const [isAiOpen, setIsAiOpen] = useState(false);
@@ -797,7 +813,7 @@ export default function StorefrontPublicPage() {
               </div>
 
               {/* Purchase Mode Toggle */}
-              {!subscriptionSuccess && (
+              {!subscriptionSuccess && paypalDemoMode && (
                 <div className="bg-zinc-100 p-1 rounded-xl flex text-xs font-semibold">
                   <button
                     type="button"
@@ -844,7 +860,7 @@ export default function StorefrontPublicPage() {
                     Done
                   </Button>
                 </div>
-              ) : purchaseType === 'subscription' ? (
+              ) : purchaseType === 'subscription' && paypalDemoMode ? (
                 /* SUBSCRIPTION FORM & PAYPAL BUTTON */
                 <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 space-y-4">
                   <div className="flex items-center justify-between">
@@ -902,7 +918,10 @@ export default function StorefrontPublicPage() {
                       planName={`${selectedProduct.name} (${subscriptionFrequency} delivery)`}
                       amount={Math.round((selectedProduct.price * 0.9) * 100) / 100}
                       currency="MYR"
-                      onApprove={handleCustomerSubscriptionApproved}
+                      payPalPlanId={`PLAN-${selectedProduct.id || 'PROD'}-${subscriptionFrequency.toUpperCase()}`}
+                      billingCycle="monthly"
+                      demoMode={paypalDemoMode}
+                      onSuccess={handleCustomerSubscriptionApproved}
                       onError={(err) => alert(`PayPal subscription error: ${err}`)}
                     />
                   </div>
@@ -911,6 +930,15 @@ export default function StorefrontPublicPage() {
                     <span>Cancel or modify your subscription at any time via PayPal.</span>
                   </p>
                 </div>
+              ) : checkoutConfig.enabled && selectedProduct.id && (selectedProduct.price || 0) > 0 ? (
+                /* ONE-TIME ORDER: PAY ONLINE, WITH WHATSAPP AS THE ALTERNATIVE */
+                <StorefrontCheckout
+                  key={selectedProduct.id}
+                  businessId={businessId!}
+                  product={{ id: selectedProduct.id, name: selectedProduct.name, price: Number(selectedProduct.price) || 0, stock: typeof selectedProduct.stock === 'number' ? selectedProduct.stock : undefined }}
+                  clientId={checkoutConfig.clientId}
+                  whatsappLink={formatWhatsAppLink(selectedProduct.name, selectedProduct.price)}
+                />
               ) : (
                 /* ONE-TIME ORDER VIA WHATSAPP */
                 <div className="flex items-center justify-between pt-4 border-t border-zinc-100">

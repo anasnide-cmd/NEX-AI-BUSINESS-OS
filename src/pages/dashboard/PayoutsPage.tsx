@@ -28,6 +28,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, onSnapshot, getDocs, addDoc, updateDoc, doc } from 'firebase/firestore';
+import { countsAsRevenue } from '@/lib/orders';
 
 export interface PayoutMethodDef {
   id: string;
@@ -194,7 +195,8 @@ export default function PayoutsPage() {
       try {
         const q = query(collection(db, 'orders'), where('userId', '==', user.uid));
         const snap = await getDocs(q);
-        const orderList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        // Unpaid storefront checkouts aren't money the merchant can withdraw.
+        const orderList = snap.docs.map(d => ({ id: d.id, ...d.data() } as any)).filter(countsAsRevenue);
         setOrders(orderList);
       } catch (err) {
         console.warn("Orders fetch error:", err);
