@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { scanAndSanitizeText, logDlpAuditEvent, DEFAULT_DLP_CONFIG } from '@/lib/dlp';
 import { authFetch } from '@/lib/api';
+import { loadKnowledgeForAi } from '@/services/knowledge';
 
 interface Message {
   id: string;
@@ -74,6 +75,7 @@ export default function AiChatPage() {
     setIsLoading(true);
 
     try {
+      const knowledge = await loadKnowledgeForAi(business?.id, user?.uid);
       const response = await authFetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -82,6 +84,7 @@ export default function AiChatPage() {
           context: {
             businessName: business?.name || 'Your Store',
             businessDescription: business?.description || '',
+            knowledge,
           }
         })
       });
@@ -100,7 +103,7 @@ export default function AiChatPage() {
       const fallbackResponse: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: 'I have received your query. All business interactions are monitored by NEX Data Loss Prevention (DLP) to protect confidential metrics, customer details, and payment data.',
+        content: "I couldn't reach the AI. Please check your connection and try again.",
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages(prev => [...prev, fallbackResponse]);
@@ -121,7 +124,7 @@ export default function AiChatPage() {
             <div className="flex items-center gap-2">
               <h2 className="font-semibold text-zinc-900">NEX AI Workspace</h2>
               {dlpEnabled && (
-                <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
+                <span className="inline-flex items-center gap-1 text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" /> DLP Active
                 </span>
               )}
@@ -156,7 +159,7 @@ export default function AiChatPage() {
                 {msg.content}
 
                 {msg.dlpSanitized && (
-                  <div className="mt-2 text-[10px] bg-amber-950/80 text-amber-300 px-2 py-1 rounded border border-amber-800 flex items-center gap-1">
+                  <div className="mt-2 text-xs bg-amber-950/80 text-amber-300 px-2 py-1 rounded border border-amber-800 flex items-center gap-1">
                     <ShieldAlert className="w-3 h-3 text-amber-400" />
                     <span>DLP Intercepted: Redacted {msg.dlpTypes?.join(', ')}</span>
                   </div>

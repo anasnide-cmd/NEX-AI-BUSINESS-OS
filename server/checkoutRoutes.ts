@@ -3,6 +3,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getServerDb } from './firebaseAdmin';
 import { paypalSettings, paypalRequest } from './paypal';
 import { finalizeStorefrontOrder } from './orders';
+import { storefrontOrdersThisMonth } from './usage';
+import { limitsFor, atLimit } from '../src/constants/planLimits';
+import { findDeliveryChoice } from '../src/lib/shipping';
 
 /**
  * Storefront checkout with PayPal (PayPal balance or card). Prices always come from
@@ -44,7 +47,7 @@ export function registerCheckoutRoutes(app: express.Express) {
       return res.status(429).json({ success: false, error: 'Too many checkout attempts. Please wait a few minutes.' });
     }
     const db = getServerDb()!;
-    const { businessId, items, customer } = req.body || {};
+    const { businessId, items, customer, delivery } = req.body || {};
 
     const name = clean(customer?.name, 100);
     const email = clean(customer?.email, 254);
@@ -64,6 +67,12 @@ export function registerCheckoutRoutes(app: express.Express) {
       const bizSnap = await db.collection('businesses').doc(businessId).get();
       if (!bizSnap.exists) return res.status(404).json({ success: false, error: 'Unknown store.' });
       const biz = bizSnap.data()!;
+
+      // The store's plan caps online orders per month.
+      const limits = limitsFor(biz.subscription);
+      if (limits.monthlyOrders !== null && atLimit(await storefrontOrdersThisMonth(businessId), limits.monthlyOrders)) {
+        return res.status(403).json({ success: false, error: 'This store is not taking online payments right now. Please order via WhatsApp.' });
+      }
 
       const lineItems: Array<{ productId: string; name: string; quantity: number; unitPrice: number }> = [];
       for (const item of items) {
@@ -90,7 +99,18 @@ export function registerCheckoutRoutes(app: express.Express) {
         lineItems.push({ productId, name: String(p.name || 'Item').slice(0, 120), quantity, unitPrice });
       }
 
-      const total = Math.round(lineItems.reduce((sum, li) => sum + li.unitPrice * li.quantity, 0) * 100) / 100;
+      const subtotal = Math.round(lineItems.reduce((sum, li) => sum + li.unitPrice * li.quantity, 0) * 100) / 100;
+      // Delivery charge comes from the store's own settings, never from the browser.
+      const choice = findDeliveryChoice(biz.storefrontConfig?.shipping, subtotal, delivery || 'standard')
+        || findDeliveryChoice(biz.storefrontConfig?.shipping, subtotal, 'standard');
+      if (!choice) {
+        return res.status(400).json({ success: false, error: 'Please choose a delivery option.' });
+      }
+      if (choice.id !== 'pickup' && biz.storefrontConfig?.shipping?.enabled && !address) {
+        return res.status(400).json({ success: false, error: 'Please enter your delivery address.' });
+      }
+      const shippingFee = choice.fee;
+      const total = Math.round((subtotal + shippingFee) * 100) / 100;
       const orderRef = db.collection('orders').doc();
 
       const pp = await paypalRequest('POST', '/v2/checkout/orders', {
@@ -102,7 +122,10 @@ export function registerCheckoutRoutes(app: express.Express) {
           amount: {
             currency_code: 'MYR',
             value: money(total),
-            breakdown: { item_total: { currency_code: 'MYR', value: money(total) } }
+            breakdown: {
+              item_total: { currency_code: 'MYR', value: money(subtotal) },
+              shipping: { currency_code: 'MYR', value: money(shippingFee) }
+            }
           },
           items: lineItems.map(li => ({
             name: li.name,
@@ -125,6 +148,10 @@ export function registerCheckoutRoutes(app: express.Express) {
         shippingAddress: address,
         items: lineItems.map(li => `${li.quantity}× ${li.name}`).join(', '),
         lineItems: lineItems.map(({ productId, quantity, unitPrice, name: n }) => ({ productId, name: n, quantity, unitPrice })),
+        subtotal,
+        shippingFee,
+        deliveryOption: choice.id,
+        deliveryLabel: choice.label,
         total,
         currency: 'MYR',
         status: 'Pending Payment',
@@ -159,6 +186,16 @@ export function registerCheckoutRoutes(app: express.Express) {
       }
       if (order.status === 'Paid') {
         return res.json({ success: true, orderId, status: 'Paid' });
+      }
+
+      // Check stock again before taking the money, in case someone else bought the last one.
+      const lineItems: Array<{ productId: string; quantity: number; name?: string }> = Array.isArray(order.lineItems) ? order.lineItems : [];
+      for (const li of lineItems) {
+        const p = (await db.collection('products').doc(li.productId).get()).data();
+        if (p && typeof p.stock === 'number' && p.stock < li.quantity) {
+          await orderSnap.ref.update({ status: 'Cancelled', paymentNote: `Not captured: ${li.name || 'an item'} sold out before payment.` });
+          return res.status(409).json({ success: false, error: `Sorry, ${li.name || 'an item in your order'} just sold out. You have not been charged.` });
+        }
       }
 
       let r = await paypalRequest('POST', `/v2/checkout/orders/${encodeURIComponent(order.paypalOrderId)}/capture`, {});

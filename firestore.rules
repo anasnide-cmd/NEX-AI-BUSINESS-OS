@@ -12,7 +12,7 @@ service cloud.firestore {
     // The founder admin email is also set in src/constants/admin.ts. Keep both in sync.
     function isAdmin() {
       return request.auth != null && (
-        request.auth.token.email == 'anasnide@gmail.com' ||
+        (request.auth.token.email == 'anasnide@gmail.com' && request.auth.token.email_verified == true) ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin')
       );
@@ -31,9 +31,40 @@ service cloud.firestore {
     match /businesses/{businessId} {
       allow read: if true;
       allow delete: if isOwner(resource.data.userId) || isAdmin();
-      allow create: if isOwner(request.resource.data.userId) && !('subscription' in request.resource.data);
+      // Business records are public (storefronts read them), so payout details must never be
+      // stored here. They live in business_private. Owners may only remove an old bankDetails field.
+      allow create: if isOwner(request.resource.data.userId)
+        && !('subscription' in request.resource.data)
+        && !('bankDetails' in request.resource.data);
       allow update: if isAdmin() || (isOwner(resource.data.userId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subscription', 'userId']));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subscription', 'userId'])
+        && !('bankDetails' in request.resource.data && request.resource.data.diff(resource.data).affectedKeys().hasAny(['bankDetails'])));
+    }
+
+    // Private payout details (bank account, DuitNow ID, wallets). Only the business owner and
+    // admins can read or write them.
+    function ownsBusiness(businessId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/businesses/$(businessId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.userId == request.auth.uid;
+    }
+
+    // The seller's AI agent setup and recent agent logs.
+    match /ai_workforce/{businessId} {
+      allow read: if isAdmin() || ownsBusiness(businessId);
+      allow create, update: if ownsBusiness(businessId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.businessId == businessId;
+      allow delete: if isAdmin() || ownsBusiness(businessId);
+    }
+
+    match /business_private/{businessId} {
+      allow read: if isAdmin() || ownsBusiness(businessId);
+      allow create, update: if isAdmin() || (ownsBusiness(businessId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.businessId == businessId
+        && request.resource.data.keys().hasOnly(['businessId', 'userId', 'bankDetails']));
+      allow delete: if isAdmin() || ownsBusiness(businessId);
     }
     
     match /products/{productId} {
@@ -61,6 +92,25 @@ service cloud.firestore {
       allow update: if isOwner(resource.data.userId) || isAdmin();
     }
     
+    // Knowledge Base documents and automations belong to one merchant.
+    match /knowledge_documents/{docId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId) && request.resource.data.businessId is string;
+      allow update: if (isOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId) || isAdmin();
+    }
+
+    match /automations/{automationId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId) && request.resource.data.businessId is string;
+      allow update: if (isOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId) || isAdmin();
+    }
+
+    match /automation_runs/{runId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isAdmin();
+    }
+
     match /dlp_audit_logs/{logId} {
       allow read, delete: if isOwner(resource.data.userId) || isAdmin();
       allow create: if isOwner(request.resource.data.userId);
@@ -92,10 +142,24 @@ service cloud.firestore {
         && request.resource.data.amount <= 1000000
         && request.resource.data.donorName is string
         && request.resource.data.donorName.size() <= 100
+        && !('donorEmail' in request.resource.data)
+        && !('verified' in request.resource.data)
         && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 2000))
         && (!('likes' in request.resource.data) || request.resource.data.likes <= 1)
         && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAdmin();
+    }
+
+    // Private donor emails, kept apart from the public donations list. Anyone can add the
+    // email for a pledge they just made; only admins can read them.
+    match /founder_donation_contacts/{donationId} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['donationId', 'email', 'createdAt'])
+        && request.resource.data.donationId == donationId
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 254
+        && exists(/databases/$(database)/documents/founder_donations/$(donationId));
+      allow update: if isAdmin();
     }
 
     match /founder_fund_config/{configId} {
@@ -133,13 +197,21 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Anonymous shoppers ping their presence, so writes stay open, but only for a real store.
+    // Anonymous shoppers ping their presence. Writes stay open but must be small and well formed.
+    // Only the store's owner (or an admin) can read them; a visitor can remove its own record.
     match /storefront_visitors/{visitorId} {
-      allow read: if true;
-      allow create, update: if request.resource.data.businessId is string
+      allow read: if isAdmin() || (resource != null && ownsBusiness(resource.data.businessId));
+      allow create, update: if request.resource.data.keys().hasOnly(['businessId', 'visitorId', 'page', 'device', 'lastSeen', 'lastSeenTimestamp', 'joinedAt'])
+        && request.resource.data.businessId is string
         && request.resource.data.businessId.size() <= 128
-        && request.resource.data.keys().hasOnly(['businessId', 'visitorId', 'page', 'device', 'lastSeen', 'lastSeenTimestamp', 'joinedAt']);
-      allow delete: if request.auth != null;
+        && request.resource.data.visitorId == visitorId
+        && visitorId.size() <= 64
+        && (!('page' in request.resource.data) || (request.resource.data.page is string && request.resource.data.page.size() <= 200))
+        && (!('device' in request.resource.data) || request.resource.data.device in ['Mobile', 'Desktop'])
+        && (!('lastSeen' in request.resource.data) || (request.resource.data.lastSeen is string && request.resource.data.lastSeen.size() <= 40))
+        && (!('joinedAt' in request.resource.data) || (request.resource.data.joinedAt is string && request.resource.data.joinedAt.size() <= 40))
+        && (!('lastSeenTimestamp' in request.resource.data) || request.resource.data.lastSeenTimestamp is number);
+      allow delete: if true;
     }
 
     // Users can create and edit their own profile, but they can't make themselves an admin.

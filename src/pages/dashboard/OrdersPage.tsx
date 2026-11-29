@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { runAutomationsFor } from '@/services/automations';
 
 export default function OrdersPage() {
   const { user, business } = useAuth();
@@ -13,6 +14,8 @@ export default function OrdersPage() {
   const [isAdding, setIsAdding] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  // Checkouts a shopper started but never paid for are hidden unless asked for.
+  const [showUnpaid, setShowUnpaid] = useState(false);
 
   const [formData, setFormData] = useState({
     customer: '',
@@ -49,7 +52,7 @@ export default function OrdersPage() {
     setSubmitting(true);
     try {
       const numericTotal = parseFloat(formData.total) || 0;
-      await addDoc(collection(db, 'orders'), {
+      const orderRef = await addDoc(collection(db, 'orders'), {
         businessId: business.id,
         userId: user.uid,
         customer: formData.customer,
@@ -58,6 +61,13 @@ export default function OrdersPage() {
         status: formData.status,
         date: new Date().toLocaleDateString(),
         createdAt: serverTimestamp()
+      });
+      // Runs in the background; automation errors never block saving the order.
+      runAutomationsFor('new_order', {
+        businessId: business.id,
+        userId: user.uid,
+        storeName: business.name,
+        order: { id: orderRef.id, customer: formData.customer, total: numericTotal, items: formData.items }
       });
       setIsAdding(false);
       setFormData({ customer: '', items: '', total: '', status: 'Completed' });
@@ -69,9 +79,12 @@ export default function OrdersPage() {
     }
   };
 
+  const unpaidCount = orders.filter(o => o.status === 'Pending Payment').length;
   const filteredOrders = orders.filter(o =>
-    o.customer?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    o.id?.toLowerCase().includes(searchTerm.toLowerCase())
+    (showUnpaid || o.status !== 'Pending Payment') && (
+      o.customer?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      o.id?.toLowerCase().includes(searchTerm.toLowerCase())
+    )
   );
 
   return (
@@ -91,7 +104,7 @@ export default function OrdersPage() {
           <div className="bg-white rounded-xl shadow-lg w-full max-w-md overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-zinc-100">
               <h2 className="font-semibold text-zinc-900">New Sales Order</h2>
-              <button onClick={() => setIsAdding(false)} className="text-zinc-400 hover:text-zinc-600">
+              <button aria-label="Close" onClick={() => setIsAdding(false)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -138,10 +151,17 @@ export default function OrdersPage() {
             <Input
               className="pl-9 bg-white"
               placeholder="Search orders..."
+              aria-label="Search orders"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
             />
           </div>
+          {unpaidCount > 0 && (
+            <label className="flex items-center gap-2 text-xs text-zinc-600">
+              <input type="checkbox" checked={showUnpaid} onChange={e => setShowUnpaid(e.target.checked)} />
+              Show {unpaidCount} unpaid checkout{unpaidCount === 1 ? '' : 's'}
+            </label>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -176,12 +196,25 @@ export default function OrdersPage() {
                   <tr key={order.id} className="bg-white hover:bg-zinc-50 transition-colors">
                     <td className="px-6 py-4 font-mono text-xs text-zinc-600">{order.id.slice(0, 8)}...</td>
                     <td className="px-6 py-4 text-zinc-500">{order.date || 'Today'}</td>
-                    <td className="px-6 py-4 font-medium text-zinc-900">{order.customer}</td>
+                    <td className="px-6 py-4 font-medium text-zinc-900">
+                      {order.customer}
+                      {(order.customerPhone || order.deliveryLabel) && (
+                        <span className="block text-xs font-normal text-zinc-500">
+                          {[order.customerPhone, order.deliveryLabel].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
+                      {order.shippingAddress && (
+                        <span className="block text-xs font-normal text-zinc-500 max-w-xs truncate" title={order.shippingAddress}>{order.shippingAddress}</span>
+                      )}
+                      {order.stockWarning && (
+                        <span className="block text-xs font-semibold text-amber-700">Paid, but stock ran out. Contact the customer.</span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-zinc-600">{order.items || '-'}</td>
                     <td className="px-6 py-4">
                       <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium
-                        ${order.status === 'Completed' || order.status === 'Paid' ? 'bg-emerald-50 text-emerald-700' : 
-                          order.status === 'Processing' ? 'bg-blue-50 text-blue-700' : 
+                        ${order.status === 'Completed' || order.status === 'Paid' ? 'bg-emerald-50 text-emerald-700' :
+                          order.status === 'Processing' ? 'bg-blue-50 text-blue-700' :
                           'bg-zinc-100 text-zinc-700'}`}>
                         {order.status}
                       </span>

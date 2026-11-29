@@ -172,7 +172,7 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
             </>
           )}
         </Button>
-        <p className="text-[10px] text-center text-zinc-400 dark:text-zinc-500 mt-1">
+        <p className="text-xs text-center text-zinc-400 dark:text-zinc-500 mt-1">
           Supports real PayPal Subscriptions API with instant sandbox validation.
         </p>
       </div>

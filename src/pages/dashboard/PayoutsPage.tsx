@@ -27,7 +27,8 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
-import { collection, query, where, onSnapshot, getDocs, addDoc, updateDoc, doc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, getDocs, addDoc } from 'firebase/firestore';
+import { subscribeToBankDetails, saveBankDetails, BankDetails } from '@/services/businessPrivate';
 import { countsAsRevenue } from '@/lib/orders';
 
 export interface PayoutMethodDef {
@@ -141,16 +142,19 @@ export default function PayoutsPage() {
 
   // Edit Settlement Destination Modal state
   const [isEditingBank, setIsEditingBank] = useState(false);
+  // Payout details come from the private record, never the public business record.
+  const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
+  useEffect(() => subscribeToBankDetails(business as any, user?.uid, setBankDetails), [business?.id, user?.uid]);
   const [savingBank, setSavingBank] = useState(false);
   const [bankForm, setBankForm] = useState({
-    bankName: business?.bankDetails?.bankName || 'Maybank',
-    accountHolder: business?.bankDetails?.accountHolder || business?.name || '',
-    accountNumber: business?.bankDetails?.accountNumber || '',
-    duitnowId: business?.bankDetails?.duitnowId || '',
-    swiftCode: business?.bankDetails?.swiftCode || '',
-    cryptoWallet: business?.bankDetails?.cryptoWallet || '',
-    cryptoNetwork: business?.bankDetails?.cryptoNetwork || 'TRC20 (Tron)',
-    paypalEmail: business?.bankDetails?.paypalEmail || ''
+    bankName: bankDetails?.bankName || 'Maybank',
+    accountHolder: bankDetails?.accountHolder || business?.name || '',
+    accountNumber: bankDetails?.accountNumber || '',
+    duitnowId: bankDetails?.duitnowId || '',
+    swiftCode: bankDetails?.swiftCode || '',
+    cryptoWallet: bankDetails?.cryptoWallet || '',
+    cryptoNetwork: bankDetails?.cryptoNetwork || 'TRC20 (Tron)',
+    paypalEmail: bankDetails?.paypalEmail || ''
   });
 
   // Filters & Search
@@ -159,27 +163,27 @@ export default function PayoutsPage() {
 
   // Sync bank form when business changes
   useEffect(() => {
-    if (business?.bankDetails) {
+    if (bankDetails) {
       setBankForm({
-        bankName: business.bankDetails.bankName || 'Maybank',
-        accountHolder: business.bankDetails.accountHolder || business.name || '',
-        accountNumber: business.bankDetails.accountNumber || '',
-        duitnowId: business.bankDetails.duitnowId || '',
-        swiftCode: business.bankDetails.swiftCode || '',
-        cryptoWallet: business.bankDetails.cryptoWallet || '',
-        cryptoNetwork: business.bankDetails.cryptoNetwork || 'TRC20 (Tron)',
-        paypalEmail: business.bankDetails.paypalEmail || ''
+        bankName: bankDetails.bankName || 'Maybank',
+        accountHolder: bankDetails.accountHolder || business?.name || '',
+        accountNumber: bankDetails.accountNumber || '',
+        duitnowId: bankDetails.duitnowId || '',
+        swiftCode: bankDetails.swiftCode || '',
+        cryptoWallet: bankDetails.cryptoWallet || '',
+        cryptoNetwork: bankDetails.cryptoNetwork || 'TRC20 (Tron)',
+        paypalEmail: bankDetails.paypalEmail || ''
       });
       setRequestForm(prev => ({
         ...prev,
-        bankName: business.bankDetails.bankName || prev.bankName,
-        accountHolder: business.bankDetails.accountHolder || prev.accountHolder,
-        accountNumber: business.bankDetails.accountNumber || prev.accountNumber,
-        cryptoWallet: business.bankDetails.cryptoWallet || prev.cryptoWallet,
-        paypalEmail: business.bankDetails.paypalEmail || prev.paypalEmail
+        bankName: bankDetails.bankName || prev.bankName,
+        accountHolder: bankDetails.accountHolder || prev.accountHolder,
+        accountNumber: bankDetails.accountNumber || prev.accountNumber,
+        cryptoWallet: bankDetails.cryptoWallet || prev.cryptoWallet,
+        paypalEmail: bankDetails.paypalEmail || prev.paypalEmail
       }));
     }
-  }, [business]);
+  }, [bankDetails, business?.name]);
 
   // Fetch sales & listen to payout requests live
   useEffect(() => {
@@ -247,9 +251,9 @@ export default function PayoutsPage() {
 
   // Open Request Modal with pre-filled bank data
   const handleOpenRequestModal = () => {
-    const defaultBank = business?.bankDetails?.bankName || 'Maybank';
-    const defaultHolder = business?.bankDetails?.accountHolder || business?.name || '';
-    const defaultAcc = business?.bankDetails?.accountNumber || '';
+    const defaultBank = bankDetails?.bankName || 'Maybank';
+    const defaultHolder = bankDetails?.accountHolder || business?.name || '';
+    const defaultAcc = bankDetails?.accountNumber || '';
 
     setRequestForm({
       amount: availableBalance > 0 ? (availableBalance / 2).toFixed(2) : '100.00',
@@ -257,9 +261,9 @@ export default function PayoutsPage() {
       bankName: defaultBank,
       accountHolder: defaultHolder,
       accountNumber: defaultAcc,
-      cryptoWallet: business?.bankDetails?.cryptoWallet || '',
+      cryptoWallet: bankDetails?.cryptoWallet || '',
       cryptoNetwork: 'TRC20',
-      paypalEmail: business?.bankDetails?.paypalEmail || '',
+      paypalEmail: bankDetails?.paypalEmail || '',
       notes: ''
     });
     setIsRequesting(true);
@@ -345,25 +349,21 @@ export default function PayoutsPage() {
   // Save Bank / Settlement Settings
   const handleSaveBankDetails = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!business?.id) {
+    if (!business?.id || !user) {
       toastError('Error', 'No business profile found to update settlement details.');
       return;
     }
     setSavingBank(true);
     try {
-      const bizRef = doc(db, 'businesses', business.id);
-      await updateDoc(bizRef, {
-        bankDetails: {
-          bankName: bankForm.bankName,
-          accountHolder: bankForm.accountHolder,
-          accountNumber: bankForm.accountNumber,
-          duitnowId: bankForm.duitnowId,
-          swiftCode: bankForm.swiftCode,
-          cryptoWallet: bankForm.cryptoWallet,
-          cryptoNetwork: bankForm.cryptoNetwork,
-          paypalEmail: bankForm.paypalEmail,
-          updatedAt: new Date().toISOString()
-        }
+      await saveBankDetails(business.id, user!.uid, {
+        bankName: bankForm.bankName,
+        accountHolder: bankForm.accountHolder,
+        accountNumber: bankForm.accountNumber,
+        duitnowId: bankForm.duitnowId,
+        swiftCode: bankForm.swiftCode,
+        cryptoWallet: bankForm.cryptoWallet,
+        cryptoNetwork: bankForm.cryptoNetwork,
+        paypalEmail: bankForm.paypalEmail
       });
       toastSuccess('Settlement Details Saved', 'Payout destinations & accounts updated successfully.');
       setIsEditingBank(false);
@@ -436,7 +436,7 @@ export default function PayoutsPage() {
           <div className="text-2xl sm:text-3xl font-bold tracking-tight">
             RM {availableBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-xs text-zinc-400">
             Net store balance available for instant multi-channel withdrawal.
           </p>
         </div>
@@ -454,7 +454,7 @@ export default function PayoutsPage() {
           <div className="text-2xl font-bold tracking-tight text-zinc-900">
             RM {pendingPayoutsTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-xs text-zinc-500">
             Requests currently being processed by admin.
           </p>
         </div>
@@ -472,7 +472,7 @@ export default function PayoutsPage() {
           <div className="text-2xl font-bold tracking-tight text-zinc-900">
             RM {completedPayoutsTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-xs text-zinc-500">
             Cumulative total of all completed withdrawals.
           </p>
         </div>
@@ -490,7 +490,7 @@ export default function PayoutsPage() {
           <div className="text-2xl font-bold tracking-tight text-zinc-900">
             RM {grossSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-xs text-zinc-500">
             Gross revenue generated across all completed orders.
           </p>
         </div>
@@ -505,19 +505,19 @@ export default function PayoutsPage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm font-semibold text-zinc-900">Active Settlement Accounts</h3>
-              <span className="text-[10px] bg-zinc-200 text-zinc-700 font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
+              <span className="text-xs bg-zinc-200 text-zinc-700 font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3 text-emerald-600" /> Configured Destinations
               </span>
             </div>
             <div className="text-xs text-zinc-600 flex flex-wrap items-center gap-x-4 gap-y-1">
               <span>
-                <strong>Bank:</strong> {business?.bankDetails?.bankName ? `${business.bankDetails.bankName} (${business.bankDetails.accountNumber})` : 'Not linked'}
+                <strong>Bank:</strong> {bankDetails?.bankName ? `${bankDetails.bankName} (${bankDetails.accountNumber})` : 'Not linked'}
               </span>
               <span>
-                <strong>Crypto USDT:</strong> {business?.bankDetails?.cryptoWallet ? `${business.bankDetails.cryptoWallet.slice(0, 10)}...` : 'Not linked'}
+                <strong>Crypto USDT:</strong> {bankDetails?.cryptoWallet ? `${bankDetails.cryptoWallet.slice(0, 10)}...` : 'Not linked'}
               </span>
               <span>
-                <strong>PayPal:</strong> {business?.bankDetails?.paypalEmail || 'Not linked'}
+                <strong>PayPal:</strong> {bankDetails?.paypalEmail || 'Not linked'}
               </span>
             </div>
           </div>
@@ -546,11 +546,11 @@ export default function PayoutsPage() {
             <div key={m.id} className="p-3 bg-zinc-50 border border-zinc-200/80 rounded-lg space-y-1 hover:border-zinc-300 transition-colors">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-zinc-900 truncate">{m.name}</span>
-                <span className="text-[10px] bg-zinc-900 text-white font-medium px-2 py-0.5 rounded-full shrink-0">
+                <span className="text-xs bg-zinc-900 text-white font-medium px-2 py-0.5 rounded-full shrink-0">
                   {m.badge}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-500 line-clamp-2">{m.description}</p>
+              <p className="text-xs text-zinc-500 line-clamp-2">{m.description}</p>
             </div>
           ))}
         </div>
@@ -658,12 +658,12 @@ export default function PayoutsPage() {
                         <div className="font-semibold text-zinc-900 flex items-center gap-1.5">
                           {p.method || 'Bank Transfer'}
                           {p.feePercentage ? (
-                            <span className="text-[10px] bg-zinc-100 text-zinc-700 font-normal px-1.5 py-0.5 rounded border border-zinc-200">
+                            <span className="text-xs bg-zinc-100 text-zinc-700 font-normal px-1.5 py-0.5 rounded border border-zinc-200">
                               {p.feePercentage}% fee
                             </span>
                           ) : null}
                         </div>
-                        <div className="text-[11px] text-zinc-500 truncate max-w-xs mt-0.5">
+                        <div className="text-xs text-zinc-500 truncate max-w-xs mt-0.5">
                           {p.destinationDetails?.cryptoWallet ? (
                             <span className="font-mono bg-zinc-100 px-1 py-0.5 rounded text-zinc-800">
                               {p.destinationDetails.cryptoNetwork || 'Crypto'}: {p.destinationDetails.cryptoWallet}
@@ -728,7 +728,7 @@ export default function PayoutsPage() {
                   <p className="text-xs text-zinc-500">Select withdrawal channel & calculate processing charges.</p>
                 </div>
               </div>
-              <button 
+              <button aria-label="Close" 
                 onClick={() => setIsRequesting(false)}
                 className="text-zinc-400 hover:text-zinc-600 p-1 rounded-lg"
               >
@@ -740,7 +740,7 @@ export default function PayoutsPage() {
               {/* Available balance highlight */}
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider block">Available Store Balance</span>
+                  <span className="text-xs font-semibold text-emerald-800 uppercase tracking-wider block">Available Store Balance</span>
                   <span className="text-lg font-bold text-emerald-950">
                     RM {availableBalance.toFixed(2)}
                   </span>
@@ -792,7 +792,7 @@ export default function PayoutsPage() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-zinc-500 mt-1 italic">
+                <p className="text-xs text-zinc-500 mt-1 italic">
                   {selectedMethodDef.description}
                 </p>
               </div>
@@ -803,7 +803,7 @@ export default function PayoutsPage() {
                   <span className="text-zinc-400 flex items-center gap-1.5 font-medium">
                     <Calculator className="w-3.5 h-3.5 text-emerald-400" /> Calculation Breakdown
                   </span>
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">
+                  <span className="text-xs bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold">
                     {selectedMethodDef.feePercentage}% Rate
                   </span>
                 </div>
@@ -831,7 +831,7 @@ export default function PayoutsPage() {
 
                   <div className="grid grid-cols-3 gap-2">
                     <div className="col-span-1">
-                      <label className="block text-[11px] font-medium text-zinc-600 mb-1">Network *</label>
+                      <label className="block text-xs font-medium text-zinc-600 mb-1">Network *</label>
                       <select
                         value={requestForm.cryptoNetwork}
                         onChange={(e) => setRequestForm({ ...requestForm, cryptoNetwork: e.target.value })}
@@ -845,7 +845,7 @@ export default function PayoutsPage() {
                       </select>
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-[11px] font-medium text-zinc-600 mb-1">Public Wallet Address *</label>
+                      <label className="block text-xs font-medium text-zinc-600 mb-1">Public Wallet Address *</label>
                       <Input
                         placeholder="e.g. T9yD14Nj9j7x... or 0x..."
                         value={requestForm.cryptoWallet}
@@ -862,7 +862,7 @@ export default function PayoutsPage() {
                     <Globe className="w-4 h-4 text-blue-600" /> PayPal Destination
                   </span>
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">PayPal Account Email *</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">PayPal Account Email *</label>
                     <Input
                       type="email"
                       placeholder="merchant@example.com"
@@ -879,7 +879,7 @@ export default function PayoutsPage() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 mb-1">Bank / Provider Name *</label>
+                      <label className="block text-xs font-medium text-zinc-600 mb-1">Bank / Provider Name *</label>
                       <Input
                         placeholder="e.g. Maybank / Wise"
                         value={requestForm.bankName}
@@ -889,7 +889,7 @@ export default function PayoutsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 mb-1">Account Holder Name *</label>
+                      <label className="block text-xs font-medium text-zinc-600 mb-1">Account Holder Name *</label>
                       <Input
                         placeholder="Full Name"
                         value={requestForm.accountHolder}
@@ -901,7 +901,7 @@ export default function PayoutsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">Account / IBAN Number *</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">Account / IBAN Number *</label>
                     <Input
                       placeholder="e.g. 514012345678"
                       value={requestForm.accountNumber}
@@ -966,7 +966,7 @@ export default function PayoutsPage() {
                   <p className="text-xs text-zinc-500">Configure default bank, crypto wallet, and PayPal details.</p>
                 </div>
               </div>
-              <button 
+              <button aria-label="Close" 
                 onClick={() => setIsEditingBank(false)}
                 className="text-zinc-400 hover:text-zinc-600 p-1 rounded-lg"
               >
@@ -982,7 +982,7 @@ export default function PayoutsPage() {
                 </span>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-600 mb-1">Bank Name *</label>
+                  <label className="block text-xs font-medium text-zinc-600 mb-1">Bank Name *</label>
                   <select
                     value={bankForm.bankName}
                     onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })}
@@ -1005,7 +1005,7 @@ export default function PayoutsPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">Account Holder Name *</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">Account Holder Name *</label>
                     <Input
                       placeholder="Name on bank account"
                       value={bankForm.accountHolder}
@@ -1015,7 +1015,7 @@ export default function PayoutsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">Account Number *</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">Account Number *</label>
                     <Input
                       placeholder="e.g. 514012345678"
                       value={bankForm.accountNumber}
@@ -1035,7 +1035,7 @@ export default function PayoutsPage() {
 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-1">
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">Default Network</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">Default Network</label>
                     <Input
                       placeholder="TRC20 / ERC20"
                       value={bankForm.cryptoNetwork}
@@ -1044,7 +1044,7 @@ export default function PayoutsPage() {
                     />
                   </div>
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">Public Wallet Address</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">Public Wallet Address</label>
                     <Input
                       placeholder="e.g. T9yD14... or 0x..."
                       value={bankForm.cryptoWallet}
@@ -1062,7 +1062,7 @@ export default function PayoutsPage() {
                 </span>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-600 mb-1">PayPal Email</label>
+                  <label className="block text-xs font-medium text-zinc-600 mb-1">PayPal Email</label>
                   <Input
                     type="email"
                     placeholder="merchant@paypal.com"

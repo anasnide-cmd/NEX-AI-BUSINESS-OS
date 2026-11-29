@@ -42,7 +42,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, getDocs, doc, deleteDoc, updateDoc, addDoc, onSnapshot, query, where } from 'firebase/firestore';
-import { fetchFounderDonations, FounderDonation } from '@/services/founderFund';
+import { fetchFounderDonations, fetchDonorContacts, FounderDonation, isConfirmedDonation, setDonationVerified } from '@/services/founderFund';
 import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export default function AdminDashboardPage() {
@@ -97,7 +97,7 @@ export default function AdminDashboardPage() {
   // Function to calculate live active viewers for a specific business ID
   const getLiveViewersForBusiness = (bizId: string) => {
     const now = Date.now();
-    return allVisitors.filter((v: any) => v.businessId === bizId && v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 12000));
+    return allVisitors.filter((v: any) => v.businessId === bizId && v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 75000));
   };
 
   // Function to inspect client business analytics
@@ -279,8 +279,8 @@ export default function AdminDashboardPage() {
 
       // 7. Fetch founder fund donations
       try {
-        const donations = await fetchFounderDonations();
-        setFounderDonations(donations);
+        const [donations, contacts] = await Promise.all([fetchFounderDonations(), fetchDonorContacts()]);
+        setFounderDonations(donations.map(d => ({ ...d, donorEmail: (d.id && contacts[d.id]) || d.donorEmail })));
       } catch (err) {
         console.warn("Error fetching founder donations:", err);
       }
@@ -738,7 +738,7 @@ export default function AdminDashboardPage() {
                   Publish targeted or global banner alerts across merchant dashboards with customizable urgency, targeting, and scheduled time windows.
                 </p>
               </div>
-              <span className="text-[11px] font-mono bg-amber-50 text-amber-800 px-2.5 py-1 rounded-md border border-amber-200 font-semibold self-start sm:self-auto">
+              <span className="text-xs font-mono bg-amber-50 text-amber-800 px-2.5 py-1 rounded-md border border-amber-200 font-semibold self-start sm:self-auto">
                 Real-Time Synchronization
               </span>
             </div>
@@ -775,7 +775,7 @@ export default function AdminDashboardPage() {
                       }`}
                     >
                       <span className="flex items-center gap-1">📣 Normal</span>
-                      <span className="text-[10px] text-zinc-400 font-normal">Standard Alert</span>
+                      <span className="text-xs text-zinc-400 font-normal">Standard Alert</span>
                     </button>
 
                     <button
@@ -788,7 +788,7 @@ export default function AdminDashboardPage() {
                       }`}
                     >
                       <span className="flex items-center gap-1 text-red-600">🚨 Urgent</span>
-                      <span className="text-[10px] text-zinc-400 font-normal">Critical Priority</span>
+                      <span className="text-xs text-zinc-400 font-normal">Critical Priority</span>
                     </button>
 
                     <button
@@ -801,7 +801,7 @@ export default function AdminDashboardPage() {
                       }`}
                     >
                       <span className="flex items-center gap-1 text-blue-600">ℹ️ Info</span>
-                      <span className="text-[10px] text-zinc-400 font-normal">Informational</span>
+                      <span className="text-xs text-zinc-400 font-normal">Informational</span>
                     </button>
                   </div>
                 </div>
@@ -844,12 +844,12 @@ export default function AdminDashboardPage() {
                   <label className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-zinc-500" /> Time Schedule & Expiration Window
                   </label>
-                  <span className="text-[11px] text-zinc-500">Auto-expires or schedules visibility</span>
+                  <span className="text-xs text-zinc-500">Auto-expires or schedules visibility</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">Duration Preset</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">Duration Preset</label>
                     <select
                       value={broadcastForm.durationPreset}
                       onChange={(e) => setBroadcastForm({ ...broadcastForm, durationPreset: e.target.value as any })}
@@ -864,7 +864,7 @@ export default function AdminDashboardPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">Start Date/Time (Optional)</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">Start Date/Time (Optional)</label>
                     <input
                       type="datetime-local"
                       value={broadcastForm.startDate}
@@ -874,7 +874,7 @@ export default function AdminDashboardPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 mb-1">End Date/Time (Optional)</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">End Date/Time (Optional)</label>
                     <input
                       type="datetime-local"
                       disabled={broadcastForm.durationPreset !== 'custom'}
@@ -978,35 +978,35 @@ export default function AdminDashboardPage() {
                           <td className="px-5 py-4 max-w-sm">
                             <div className="space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                                <span className={`text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
                                   a.urgency === 'urgent' ? 'bg-red-100 text-red-800 border border-red-200' :
                                   a.urgency === 'info' ? 'bg-blue-100 text-blue-800 border border-blue-200' :
                                   'bg-amber-100 text-amber-800 border border-amber-200'
                                 }`}>
                                   {a.urgency === 'urgent' ? '🚨 Urgent' : a.urgency === 'info' ? 'ℹ️ Info' : '📣 Normal'}
                                 </span>
-                                <span className="text-[11px] text-zinc-400">
+                                <span className="text-xs text-zinc-400">
                                   {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : 'Recent'}
                                 </span>
                               </div>
                               <p className="font-semibold text-zinc-900 leading-snug break-words">
                                 {a.message}
                               </p>
-                              <div className="text-[10px] text-zinc-400">By: {a.createdBy || 'Admin'}</div>
+                              <div className="text-xs text-zinc-400">By: {a.createdBy || 'Admin'}</div>
                             </div>
                           </td>
 
                           {/* Target Audience */}
                           <td className="px-5 py-4 whitespace-nowrap">
                             <div className="space-y-1">
-                              <span className="inline-flex items-center gap-1 bg-zinc-100 text-zinc-700 px-2 py-0.5 rounded text-[10px] font-medium border border-zinc-200">
+                              <span className="inline-flex items-center gap-1 bg-zinc-100 text-zinc-700 px-2 py-0.5 rounded text-xs font-medium border border-zinc-200">
                                 {a.targetAudience === 'specific_user' ? '👤 Specific User' :
                                  a.targetAudience === 'specific_business' ? '🏢 Specific Business' :
                                  a.targetAudience === 'admin_only' ? '🛡️ Admin Only' :
                                  '🌐 All Tenants'}
                               </span>
                               {a.targetValue && (
-                                <p className="text-[10px] font-mono text-zinc-600 truncate max-w-[150px]" title={a.targetValue}>
+                                <p className="text-xs font-mono text-zinc-600 truncate max-w-[150px]" title={a.targetValue}>
                                   {a.targetValue}
                                 </p>
                               )}
@@ -1015,7 +1015,7 @@ export default function AdminDashboardPage() {
 
                           {/* Time Schedule */}
                           <td className="px-5 py-4 text-zinc-600 whitespace-nowrap">
-                            <div className="space-y-0.5 text-[11px]">
+                            <div className="space-y-0.5 text-xs">
                               <div><span className="text-zinc-400">Start:</span> {a.startDate ? new Date(a.startDate).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Immediate'}</div>
                               <div><span className="text-zinc-400">Expires:</span> {a.endDate ? new Date(a.endDate).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Indefinite'}</div>
                             </div>
@@ -1024,19 +1024,19 @@ export default function AdminDashboardPage() {
                           {/* Dynamic Status Badge */}
                           <td className="px-5 py-4 whitespace-nowrap">
                             {isArchived ? (
-                              <span className="bg-zinc-100 text-zinc-600 border border-zinc-200 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
+                              <span className="bg-zinc-100 text-zinc-600 border border-zinc-200 text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
                                 <Archive className="w-3 h-3 text-zinc-500" /> Archived
                               </span>
                             ) : isScheduled ? (
-                              <span className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
+                              <span className="bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
                                 <Clock className="w-3 h-3 text-blue-500" /> Scheduled
                               </span>
                             ) : isExpired ? (
-                              <span className="bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
+                              <span className="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
                                 <Clock className="w-3 h-3 text-amber-500" /> Expired
                               </span>
                             ) : (
-                              <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
+                              <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 w-fit">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-500" /> Active Now
                               </span>
                             )}
@@ -1059,7 +1059,7 @@ export default function AdminDashboardPage() {
                               </button>
 
                               {/* Edit Announcement */}
-                              <button
+                              <button aria-label="Edit"
                                 onClick={() => handleStartEditAnnouncement(a)}
                                 className="p-1.5 rounded-md border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 transition-colors"
                                 title="Edit Announcement"
@@ -1068,7 +1068,7 @@ export default function AdminDashboardPage() {
                               </button>
 
                               {/* Permanently Delete */}
-                              <button
+                              <button aria-label="Delete"
                                 onClick={() => handleDeleteAnnouncement(a.id, a.message)}
                                 className="p-1.5 rounded-md border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
                                 title="Delete Announcement"
@@ -1130,17 +1130,17 @@ export default function AdminDashboardPage() {
                           </div>
                           <div>
                             <p className="font-semibold">{biz.name}</p>
-                            <p className="text-[10px] font-mono text-zinc-400">ID: {biz.id}</p>
+                            <p className="text-xs font-mono text-zinc-400">ID: {biz.id}</p>
                           </div>
                         </td>
                         <td className="px-6 py-4 text-zinc-600">{biz.type || 'General'}</td>
                         <td className="px-6 py-4">
                           {live.length > 0 ? (
-                            <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5 w-fit animate-pulse">
+                            <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5 w-fit animate-pulse">
                               <Eye className="w-3 h-3 text-emerald-600" /> {live.length} Live Viewer{live.length > 1 ? 's' : ''}
                             </span>
                           ) : (
-                            <span className="text-zinc-400 text-[11px] font-mono">0 live viewers</span>
+                            <span className="text-zinc-400 text-xs font-mono">0 live viewers</span>
                           )}
                         </td>
                         <td className="px-6 py-4 font-mono text-zinc-500 max-w-[120px] truncate" title={biz.userId}>
@@ -1148,7 +1148,7 @@ export default function AdminDashboardPage() {
                         </td>
                         <td className="px-6 py-4 font-medium text-zinc-900">{biz.currency || 'MYR (RM)'}</td>
                         <td className="px-6 py-4">
-                          <span className="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                          <span className="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2 py-0.5 rounded-full">
                             {biz.dlpEnabled !== false ? 'DLP Protected' : 'Disabled'}
                           </span>
                         </td>
@@ -1162,7 +1162,7 @@ export default function AdminDashboardPage() {
                             >
                               <BarChart3 className="w-3.5 h-3.5 text-emerald-600" /> Analytics
                             </Button>
-                            <button
+                            <button aria-label="Delete"
                               onClick={() => handleDeleteBusiness(biz.id, biz.name)}
                               className="text-zinc-400 hover:text-red-600 p-1.5 transition-colors"
                               title="Delete Business"
@@ -1244,7 +1244,7 @@ export default function AdminDashboardPage() {
                           </select>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <button
+                          <button aria-label="Delete"
                             onClick={() => handleDeletePayout(p.id)}
                             className="text-zinc-400 hover:text-red-600 p-1.5 transition-colors"
                             title="Delete Payout Log"
@@ -1287,7 +1287,7 @@ export default function AdminDashboardPage() {
                     <td className="px-6 py-4 font-mono text-zinc-500">{u.id || user?.uid}</td>
                     <td className="px-6 py-4 font-semibold text-zinc-900">{u.email || user?.email || FOUNDER_ADMIN_EMAIL}</td>
                     <td className="px-6 py-4">
-                      <span className="bg-indigo-100 text-indigo-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                      <span className="bg-indigo-100 text-indigo-800 text-xs font-semibold px-2 py-0.5 rounded-full">
                         {u.email === FOUNDER_ADMIN_EMAIL ? 'Founder / Admin' : 'Merchant Owner'}
                       </span>
                     </td>
@@ -1341,7 +1341,7 @@ export default function AdminDashboardPage() {
                       <td className="px-6 py-4">
                         <div className="flex gap-1 flex-wrap">
                           {log.detectedTypes?.map((t: string, idx: number) => (
-                            <span key={`${t}-${idx}`} className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded font-medium">
+                            <span key={`${t}-${idx}`} className="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded font-medium">
                               {t}
                             </span>
                           ))}
@@ -1441,7 +1441,7 @@ export default function AdminDashboardPage() {
                         {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
                       </td>
                       <td className="px-6 py-4">
-                        <span className="bg-zinc-100 text-zinc-800 text-[10px] font-semibold px-2 py-0.5 rounded">
+                        <span className="bg-zinc-100 text-zinc-800 text-xs font-semibold px-2 py-0.5 rounded">
                           {log.eventType || 'System Event'}
                         </span>
                       </td>
@@ -1464,10 +1464,13 @@ export default function AdminDashboardPage() {
             <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-medium text-zinc-500">Total Funds Raised</p>
+                  <p className="text-xs font-medium text-zinc-500">Confirmed Received</p>
                   <h3 className="text-2xl font-bold text-zinc-900 mt-1">
-                    ${founderDonations.reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString()}
+                    US${founderDonations.filter(isConfirmedDonation).reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString()}
                   </h3>
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Pledged, not confirmed: US${founderDonations.filter(d => !isConfirmedDonation(d)).reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString()}
+                  </p>
                 </div>
                 <div className="p-2.5 bg-rose-50 text-rose-600 rounded-lg">
                   <Heart className="w-5 h-5 fill-rose-500 text-rose-500" />
@@ -1489,7 +1492,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-1 text-xs text-indigo-600 font-medium">
-                Verified community contributors
+                {founderDonations.filter(isConfirmedDonation).length} confirmed as received
               </div>
             </div>
 
@@ -1498,7 +1501,7 @@ export default function AdminDashboardPage() {
                 <div>
                   <p className="text-xs font-medium text-zinc-500">Average Contribution</p>
                   <h3 className="text-2xl font-bold text-zinc-900 mt-1">
-                    ${founderDonations.length > 0 
+                    US${founderDonations.length > 0 
                       ? Math.round(founderDonations.reduce((sum, d) => sum + (d.amount || 0), 0) / founderDonations.length)
                       : 0}
                   </h3>
@@ -1542,8 +1545,8 @@ export default function AdminDashboardPage() {
                   size="sm" 
                   variant="outline" 
                   onClick={async () => {
-                    const donations = await fetchFounderDonations();
-                    setFounderDonations(donations);
+                    const [donations, contacts] = await Promise.all([fetchFounderDonations(), fetchDonorContacts()]);
+                    setFounderDonations(donations.map(d => ({ ...d, donorEmail: (d.id && contacts[d.id]) || d.donorEmail })));
                     toastSuccess('Refreshed', 'Backer list updated.');
                   }}
                   className="text-xs gap-1"
@@ -1603,26 +1606,26 @@ export default function AdminDashboardPage() {
                         <td className="px-6 py-4">
                           <div className="font-semibold text-zinc-900 flex items-center gap-1.5">
                             <span>{d.donorName || 'Anonymous Backer'}</span>
-                            {d.isAnonymous && (
-                              <span className="text-[9px] bg-zinc-100 text-zinc-500 px-1.5 py-0.5 rounded">Anonymous</span>
+                            {d.donorName === 'Anonymous Supporter' && (
+                              <span className="text-xs bg-zinc-100 text-zinc-500 px-1.5 py-0.5 rounded">Anonymous</span>
                             )}
                           </div>
-                          <div className="text-[11px] text-zinc-500">{d.donorEmail || 'Hidden'}</div>
+                          <div className="text-xs text-zinc-500">{d.donorEmail || 'Hidden'}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm font-bold text-zinc-900">${d.amount}</span>
-                          <span className="text-[10px] text-zinc-500 ml-1">
+                          <span className="text-sm font-bold text-zinc-900">US${d.amount}</span>
+                          <span className="text-xs text-zinc-500 ml-1">
                             {d.frequency === 'monthly' ? '/mo' : 'one-time'}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                             <Heart className="w-3 h-3 fill-rose-500 text-rose-500" />
                             {d.tierName || 'Supporter'}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap capitalize text-zinc-700 font-medium">
-                          {d.paymentMethod === 'card' && '💳 Card'}
+                          {d.paymentMethod === 'card' && '💳 Card (old, unpaid)'}
                           {d.paymentMethod === 'crypto' && '⚡ Crypto'}
                           {d.paymentMethod === 'paypal' && '🅿️ PayPal'}
                           {d.paymentMethod === 'coffee' && '☕ BuyMeACoffee'}
@@ -1634,8 +1637,27 @@ export default function AdminDashboardPage() {
                         <td className="px-6 py-4 text-zinc-600 max-w-xs truncate" title={d.message || 'No message'}>
                           {d.message ? `"${d.message}"` : <span className="text-zinc-400 italic">None</span>}
                         </td>
-                        <td className="px-6 py-4 text-right">
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
                           <button
+                            onClick={async () => {
+                              if (!d.id) return;
+                              const next = !isConfirmedDonation(d);
+                              try {
+                                await setDonationVerified(d.id, next);
+                                setFounderDonations(prev => prev.map(item => item.id === d.id ? { ...item, verified: next } : item));
+                                toastSuccess(next ? 'Marked as received' : 'Marked as pledge', next ? 'This contribution now counts toward the public total.' : 'This contribution no longer counts toward the public total.');
+                              } catch (err) {
+                                console.error('Error updating donation:', err);
+                                toastError('Update Failed', 'Could not update this record.');
+                              }
+                            }}
+                            className={`mr-2 px-2 py-1 rounded-md text-xs font-semibold border ${isConfirmedDonation(d) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'}`}
+                            title={isConfirmedDonation(d) ? 'Received. Click to mark as an unconfirmed pledge' : 'Click once you have received this payment'}
+                          >
+                            {isConfirmedDonation(d) ? 'Received' : 'Mark received'}
+                          </button>
+                          <button
+                            aria-label="Delete record"
                             onClick={() => {
                               confirm({
                                 title: 'Remove Backer Record?',
@@ -1678,7 +1700,7 @@ export default function AdminDashboardPage() {
               <h3 className="text-sm font-semibold text-zinc-900 flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-amber-500" /> Edit Broadcast Announcement
               </h3>
-              <button onClick={() => setEditingAnnouncement(null)} className="text-zinc-400 hover:text-zinc-600">
+              <button aria-label="Close" onClick={() => setEditingAnnouncement(null)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1750,7 +1772,7 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-2 gap-3 bg-zinc-50 p-3 rounded-lg border border-zinc-200">
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-600 mb-1">Start Time</label>
+                  <label className="block text-xs font-medium text-zinc-600 mb-1">Start Time</label>
                   <input
                     type="datetime-local"
                     value={editForm.startDate}
@@ -1760,7 +1782,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-600 mb-1">End Time (Expiry)</label>
+                  <label className="block text-xs font-medium text-zinc-600 mb-1">End Time (Expiry)</label>
                   <input
                     type="datetime-local"
                     value={editForm.endDate}
@@ -1791,7 +1813,7 @@ export default function AdminDashboardPage() {
               <h3 className="text-sm font-semibold text-zinc-900 flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-emerald-600" /> Record Client Payout Dispatch
               </h3>
-              <button onClick={() => setIsAddingPayout(false)} className="text-zinc-400 hover:text-zinc-600">
+              <button aria-label="Close" onClick={() => setIsAddingPayout(false)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1869,14 +1891,14 @@ export default function AdminDashboardPage() {
                 <div>
                   <h3 className="text-base font-bold text-zinc-900 flex items-center gap-2">
                     {inspectingBiz.name}
-                    <span className="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200 font-semibold">
+                    <span className="text-xs font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200 font-semibold">
                       Founder Inspection
                     </span>
                   </h3>
                   <p className="text-xs text-zinc-500">ID: {inspectingBiz.id} • Industry: {inspectingBiz.type || 'General'}</p>
                 </div>
               </div>
-              <button onClick={() => setInspectingBiz(null)} className="text-zinc-400 hover:text-zinc-600">
+              <button aria-label="Close" onClick={() => setInspectingBiz(null)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1888,7 +1910,7 @@ export default function AdminDashboardPage() {
                 return (
                   <div className="bg-zinc-900 text-white p-4 rounded-xl flex items-center justify-between border border-zinc-700">
                     <div className="space-y-1">
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-bold flex items-center gap-1">
+                      <span className="text-xs font-mono uppercase tracking-widest text-emerald-400 font-bold flex items-center gap-1">
                         <Radio className="w-3 h-3 text-emerald-400 animate-pulse" /> Storefront Real-Time Presence
                       </span>
                       <div className="flex items-baseline gap-2">
@@ -1909,7 +1931,7 @@ export default function AdminDashboardPage() {
               {/* Business KPI Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 bg-zinc-50 rounded-lg border border-zinc-200 space-y-1">
-                  <span className="text-[10px] font-medium text-zinc-500 uppercase flex items-center gap-1">
+                  <span className="text-xs font-medium text-zinc-500 uppercase flex items-center gap-1">
                     <DollarSign className="w-3 h-3 text-emerald-600" /> Revenue
                   </span>
                   <p className="text-lg font-bold text-zinc-900">
@@ -1918,7 +1940,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="p-3 bg-zinc-50 rounded-lg border border-zinc-200 space-y-1">
-                  <span className="text-[10px] font-medium text-zinc-500 uppercase flex items-center gap-1">
+                  <span className="text-xs font-medium text-zinc-500 uppercase flex items-center gap-1">
                     <ShoppingBag className="w-3 h-3 text-blue-600" /> Total Orders
                   </span>
                   <p className="text-lg font-bold text-zinc-900">
@@ -1927,7 +1949,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="p-3 bg-zinc-50 rounded-lg border border-zinc-200 space-y-1">
-                  <span className="text-[10px] font-medium text-zinc-500 uppercase flex items-center gap-1">
+                  <span className="text-xs font-medium text-zinc-500 uppercase flex items-center gap-1">
                     <Users className="w-3 h-3 text-indigo-600" /> Customers
                   </span>
                   <p className="text-lg font-bold text-zinc-900">
@@ -1936,7 +1958,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="p-3 bg-zinc-50 rounded-lg border border-zinc-200 space-y-1">
-                  <span className="text-[10px] font-medium text-zinc-500 uppercase flex items-center gap-1">
+                  <span className="text-xs font-medium text-zinc-500 uppercase flex items-center gap-1">
                     <MessageSquare className="w-3 h-3 text-purple-600" /> AI Chats
                   </span>
                   <p className="text-lg font-bold text-zinc-900">

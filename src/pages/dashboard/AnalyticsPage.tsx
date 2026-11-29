@@ -68,7 +68,7 @@ export default function AnalyticsPage() {
     const filterActive = () => {
       const now = Date.now();
       // Active if pinged within last 12 seconds
-      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 12000));
+      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 75000));
       setActiveVisitors(active);
       setSecondTicker(prev => (prev + 1) % 60);
     };
@@ -225,7 +225,7 @@ export default function AnalyticsPage() {
                 <Target className="w-5 h-5 text-emerald-600" />
                 <h2 className="font-semibold text-zinc-900">Custom Business Goals</h2>
               </div>
-              <button onClick={() => setIsEditingGoals(false)} className="text-zinc-400 hover:text-zinc-600">
+              <button aria-label="Close" onClick={() => setIsEditingGoals(false)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -381,10 +381,10 @@ export default function AnalyticsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-md font-bold flex items-center gap-1.5">
+            <span className="text-xs font-mono bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-md font-bold flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5 text-emerald-600" /> {activeVisitors.length} Active {activeVisitors.length === 1 ? 'Viewer' : 'Viewers'} Right Now
             </span>
-            <span className="text-[10px] font-mono text-zinc-400 bg-zinc-50 px-2 py-1 rounded border border-zinc-200">
+            <span className="text-xs font-mono text-zinc-400 bg-zinc-50 px-2 py-1 rounded border border-zinc-200">
               Sec-by-Sec Sync
             </span>
           </div>
@@ -395,7 +395,7 @@ export default function AnalyticsPage() {
           <div className="text-center py-10 bg-zinc-50/50 rounded-lg border border-dashed border-zinc-200 space-y-2">
             <Eye className="w-8 h-8 mx-auto text-zinc-300" />
             <p className="text-xs font-semibold text-zinc-600">No active visitors on your storefront right now</p>
-            <p className="text-[11px] text-zinc-400">Open your storefront link in a new browser tab to see real-time pings update second-by-second.</p>
+            <p className="text-xs text-zinc-400">Open your storefront link in a new browser tab to see real-time pings update second-by-second.</p>
             {business?.id && (
               <a href={`/store/${business.id}`} target="_blank" rel="noopener noreferrer" className="inline-block mt-2">
                 <Button size="sm" variant="outline" className="text-xs gap-1">
@@ -428,19 +428,19 @@ export default function AnalyticsPage() {
                       </td>
                       <td className="px-4 py-3 text-zinc-700">{v.page || '/'}</td>
                       <td className="px-4 py-3 text-zinc-600 font-sans">
-                        <span className="inline-flex items-center gap-1 bg-zinc-100 px-2 py-0.5 rounded text-[10px]">
+                        <span className="inline-flex items-center gap-1 bg-zinc-100 px-2 py-0.5 rounded text-xs">
                           {v.device === 'Mobile' ? <Smartphone className="w-3 h-3 text-zinc-500" /> : <Laptop className="w-3 h-3 text-zinc-500" />}
                           {v.device || 'Desktop'}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-zinc-500 text-[11px] font-sans">
+                      <td className="px-4 py-3 text-zinc-500 text-xs font-sans">
                         {v.joinedAt ? new Date(v.joinedAt).toLocaleTimeString() : 'Just now'}
                       </td>
-                      <td className="px-4 py-3 text-emerald-600 font-bold text-[11px]">
+                      <td className="px-4 py-3 text-emerald-600 font-bold text-xs">
                         {secondsAgo}s ago
                       </td>
                       <td className="px-4 py-3 text-right font-sans">
-                        <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-200">
+                        <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2 py-0.5 rounded-full border border-emerald-200">
                           Active Now
                         </span>
                       </td>

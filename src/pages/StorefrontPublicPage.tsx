@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { isSampleReview } from '@/lib/sampleContent';
 import { useParams, Link } from 'react-router-dom';
-import { 
-  Store, Loader2, MessageSquare, CheckCircle2, Star, Clock, Phone, MapPin, 
+import {
+  Store, Loader2, MessageSquare, CheckCircle2, Star, Clock, Phone, MapPin,
   X, Send, Bot, ExternalLink, ChevronDown, Sparkles, Tag, ShoppingBag, ShieldCheck,
   Repeat
 } from 'lucide-react';
@@ -10,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { db } from '@/services/firestore';
 import { doc, getDoc, collection, query, where, getDocs, setDoc, deleteDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { PayPalSubscriptionButton } from '@/components/PayPalSubscriptionButton';
+import { storeWhatsAppDigits } from '@/lib/whatsapp';
 import { StorefrontCheckout } from '@/components/StorefrontCheckout';
 
 export default function StorefrontPublicPage() {
@@ -81,7 +83,8 @@ export default function StorefrontPublicPage() {
     };
 
     pingPresence();
-    const interval = setInterval(pingPresence, 3000);
+    // Every 30 seconds is enough for a "live visitors" count and keeps Firestore costs down.
+    const interval = setInterval(pingPresence, 30000);
 
     const handleBeforeUnload = () => {
       try {
@@ -107,16 +110,17 @@ export default function StorefrontPublicPage() {
       try {
         const docRef = doc(db, 'businesses', businessId);
         const docSnap = await getDoc(docRef);
-        
+
         if (docSnap.exists()) {
           const bizData = { id: docSnap.id, ...docSnap.data() } as any;
           setBusiness(bizData);
-          
+          document.title = `${bizData.name || 'Store'} | Online Store`;
+
           // Initialize AI Bot Welcome Message
           setChatMessages([
             {
               sender: 'bot',
-              text: `👋 Hello! Welcome to ${bizData.name}. I am your AI Store Concierge. How can I help you today? Ask me about our products, delivery, or operating hours!`,
+              text: `👋 Hello! Welcome to ${bizData.name}. I can answer quick questions about our products, location, opening hours and how to contact us.`,
               time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             }
           ]);
@@ -128,7 +132,8 @@ export default function StorefrontPublicPage() {
           );
           const productsSnap = await getDocs(q);
           const items = productsSnap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
-          setProducts(items.filter((item: any) => item.status !== 'Inactive'));
+          // Drafts and inactive products aren't for sale yet.
+          setProducts(items.filter((item: any) => item.status !== 'Inactive' && item.status !== 'Draft'));
         }
       } catch (err) {
         console.error("Error fetching store data:", err);
@@ -136,7 +141,7 @@ export default function StorefrontPublicPage() {
         setLoading(false);
       }
     };
-    
+
     fetchStoreData();
   }, [businessId]);
 
@@ -153,27 +158,35 @@ export default function StorefrontPublicPage() {
     setIsBotThinking(true);
 
     try {
-      // Intelligent response generation based on store inventory & config
-      await new Promise(res => setTimeout(res, 1200));
+      // Simple keyword answers that only repeat what the store has entered. It never invents
+      // promises (delivery times, free shipping) on the seller's behalf.
+      await new Promise(res => setTimeout(res, 400));
+      const cfg = business?.storefrontConfig || {};
+      const waDigits = storeWhatsAppDigits(cfg.whatsappPhone);
+      const contactLine = waDigits ? `Message us on WhatsApp at +${waDigits}.` : `Please use the contact details on this page.`;
 
       const lower = userText.toLowerCase();
       let botResponse = `Thank you for asking! `;
 
       if (lower.includes('hour') || lower.includes('open') || lower.includes('time') || lower.includes('location') || lower.includes('address')) {
-        botResponse += `Our store operates at: ${business?.storefrontConfig?.address || 'Kuala Lumpur, Malaysia'}. Hours: ${business?.storefrontConfig?.businessHours || 'Mon - Sun 10AM - 9PM'}.`;
+        const parts = [
+          cfg.address ? `We're at: ${cfg.address}.` : '',
+          cfg.businessHours ? `Hours: ${cfg.businessHours}.` : ''
+        ].filter(Boolean);
+        botResponse += parts.length ? parts.join(' ') : `The store hasn't listed its address or hours yet. ${contactLine}`;
       } else if (lower.includes('product') || lower.includes('item') || lower.includes('buy') || lower.includes('catalog') || lower.includes('price')) {
         if (products.length > 0) {
           const top3 = products.slice(0, 3).map(p => `• ${p.name} (RM ${(p.price || 0).toFixed(2)})`).join('\n');
-          botResponse += `We currently have ${products.length} featured items in stock!\n\nTop featured picks:\n${top3}\n\nClick any item card to place a order directly or chat with us on WhatsApp!`;
+          botResponse += `We have ${products.length} item${products.length === 1 ? '' : 's'} listed.\n\nA few of them:\n${top3}\n\nTap any item to see details and order.`;
         } else {
-          botResponse += `We are currently updating our latest catalog! Check back shortly or contact our team on WhatsApp.`;
+          botResponse += `We haven't listed products yet. ${contactLine}`;
         }
       } else if (lower.includes('delivery') || lower.includes('ship') || lower.includes('return') || lower.includes('postage')) {
-        botResponse += `We offer fast nationwide shipping! ${business?.storefrontConfig?.announcementText || 'Free express delivery options available.'}`;
+        botResponse += cfg.shippingInfo ? String(cfg.shippingInfo) : `Please ask the store about delivery, postage and returns. ${contactLine}`;
       } else if (lower.includes('whatsapp') || lower.includes('contact') || lower.includes('phone') || lower.includes('call')) {
-        botResponse += `You can reach our manager directly on WhatsApp at ${business?.storefrontConfig?.whatsappPhone || '+60123456789'}.`;
+        botResponse += contactLine;
       } else {
-        botResponse += `At ${business?.name || 'our store'}, we are committed to top quality and fast service. Feel free to explore our product list below, or click "Buy via WhatsApp" for direct order processing!`;
+        botResponse += `I can only answer simple questions about products, location, hours and contact. For anything else: ${contactLine}`;
       }
 
       setChatMessages(prev => [
@@ -223,15 +236,21 @@ export default function StorefrontPublicPage() {
       { title: 'Quality Guarantee', desc: '100% verified authentic items' },
       { title: 'Fast Dispatch', desc: 'Ships nationwide in 24 hours' }
     ],
-    whatsappPhone: '+60123456789',
+    whatsappPhone: '',
     aiWidgetEnabled: true
   };
 
+  // Hide made-up sample reviews that older versions put into storefront settings.
+  const realReviews = (config.testimonials || []).filter((t: any) => !isSampleReview(t));
   const isDark = config.themeMode === 'dark';
   const isCream = config.themeMode === 'cream';
 
+  // Only offer WhatsApp when the store has set its own number.
+  const waDigits = storeWhatsAppDigits(config.whatsappPhone);
+  const hasWhatsApp = Boolean(waDigits);
   const formatWhatsAppLink = (prodName?: string, price?: number) => {
-    const rawPhone = (config.whatsappPhone || '+60123456789').replace(/[^0-9]/g, '');
+    if (!hasWhatsApp) return '';
+    const rawPhone = waDigits;
     let msg = `Hi ${business.name}! I am interested in purchasing from your storefront.`;
     if (prodName) {
       msg = `Hi ${business.name}! I would like to order: ${prodName} (RM ${(price || 0).toFixed(2)}). Please advise payment & delivery details!`;
@@ -281,10 +300,10 @@ export default function StorefrontPublicPage() {
     } ${
       isDark ? 'bg-zinc-950 text-white' : isCream ? 'bg-[#fafaf8] text-zinc-900' : 'bg-zinc-50 text-zinc-900'
     }`}>
-      
+
       {/* 1. Announcement Bar */}
       {config.announcementEnabled && config.announcementText && (
-        <div 
+        <div
           className="px-4 py-2.5 text-center text-xs font-semibold text-white tracking-wide shadow-xs"
           style={{ backgroundColor: config.announcementBg || config.primaryColor }}
         >
@@ -301,8 +320,8 @@ export default function StorefrontPublicPage() {
             {business.logoUrl ? (
               <img src={business.logoUrl} alt="Logo" className="w-10 h-10 object-cover rounded-lg shadow-xs" />
             ) : (
-              <div 
-                className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 shadow-md text-white font-extrabold text-lg" 
+              <div
+                className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 shadow-md text-white font-extrabold text-lg"
                 style={{ backgroundColor: config.primaryColor }}
               >
                 {business.name ? business.name.charAt(0).toUpperCase() : 'N'}
@@ -313,16 +332,18 @@ export default function StorefrontPublicPage() {
                 {business.name || 'NEX Storefront'}
               </span>
               {business.type && (
-                <span className="text-[10px] text-zinc-400 font-medium">{business.type}</span>
+                <span className="text-xs text-zinc-400 font-medium">{business.type}</span>
               )}
             </div>
           </div>
 
-          <a href={formatWhatsAppLink()} target="_blank" rel="noopener noreferrer">
-            <Button size="sm" variant="outline" className="gap-2 text-xs font-semibold">
-              <Phone className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp Direct
-            </Button>
-          </a>
+          {hasWhatsApp && (
+            <a href={formatWhatsAppLink()} target="_blank" rel="noopener noreferrer">
+              <Button size="sm" variant="outline" className="gap-2 text-xs font-semibold">
+                <Phone className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp Direct
+              </Button>
+            </a>
+          )}
         </div>
       </nav>
 
@@ -337,7 +358,7 @@ export default function StorefrontPublicPage() {
             }`}>
               <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
                 <div className="space-y-4 max-w-2xl text-left">
-                  <div className="inline-flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest px-2.5 py-1 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest px-2.5 py-1 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
                     <Sparkles className="w-3 h-3 text-emerald-600" />
                     <span>Curated Official Collection</span>
                   </div>
@@ -350,8 +371,8 @@ export default function StorefrontPublicPage() {
                 </div>
                 <div className="shrink-0">
                   <a href="#catalog">
-                    <Button 
-                      style={{ backgroundColor: config.primaryColor, color: '#fff' }} 
+                    <Button
+                      style={{ backgroundColor: config.primaryColor, color: '#fff' }}
                       className="px-8 py-5 text-sm font-bold shadow-xs hover:opacity-90 rounded-lg"
                     >
                       {config.heroCtaText || 'Explore Catalog'}
@@ -379,8 +400,8 @@ export default function StorefrontPublicPage() {
                   </p>
                   <div>
                     <a href="#catalog">
-                      <Button 
-                        style={{ backgroundColor: config.primaryColor, color: '#fff' }} 
+                      <Button
+                        style={{ backgroundColor: config.primaryColor, color: '#fff' }}
                         className="px-10 py-6 text-base font-black shadow-xl hover:scale-105 transition-transform rounded-full"
                       >
                         {config.heroCtaText || 'Shop Collection Now'}
@@ -410,8 +431,8 @@ export default function StorefrontPublicPage() {
                 </p>
                 <div className="pt-3">
                   <a href="#catalog">
-                    <Button 
-                      style={{ backgroundColor: config.primaryColor, color: '#fff' }} 
+                    <Button
+                      style={{ backgroundColor: config.primaryColor, color: '#fff' }}
                       className="px-10 py-5 text-sm font-bold tracking-wider uppercase rounded-full shadow-md hover:opacity-90 border border-amber-300/30"
                     >
                       {config.heroCtaText || 'Discover Boutique Catalog'}
@@ -430,7 +451,7 @@ export default function StorefrontPublicPage() {
                 {/* Bento Tile 1: Hero Main */}
                 <div className="md:col-span-2 p-8 rounded-3xl bg-zinc-900 text-white border border-zinc-800 shadow-lg flex flex-col justify-between space-y-6">
                   <div>
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
+                    <span className="text-xs font-mono font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
                       Bento Grid Showcase
                     </span>
                     <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4">
@@ -442,8 +463,8 @@ export default function StorefrontPublicPage() {
                   </div>
                   <div>
                     <a href="#catalog">
-                      <Button 
-                        style={{ backgroundColor: config.primaryColor, color: '#fff' }} 
+                      <Button
+                        style={{ backgroundColor: config.primaryColor, color: '#fff' }}
                         className="px-8 py-5 text-xs font-mono font-bold rounded-xl shadow hover:opacity-90"
                       >
                         {config.heroCtaText || 'Explore Catalog'}
@@ -455,7 +476,7 @@ export default function StorefrontPublicPage() {
                 {/* Bento Tile 2: Live Promo or Hours */}
                 <div className="p-6 rounded-3xl bg-emerald-900/30 border border-emerald-700/50 flex flex-col justify-between space-y-4">
                   <div>
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-900 text-emerald-200">
+                    <span className="text-xs font-mono font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-900 text-emerald-200">
                       Store Info
                     </span>
                     <h3 className="text-base font-bold text-emerald-300 mt-2">Operating Hours</h3>
@@ -463,7 +484,7 @@ export default function StorefrontPublicPage() {
                   </div>
                   {config.promoEnabled && (
                     <div className="p-3 bg-zinc-950 rounded-xl border border-emerald-600/40">
-                      <p className="text-[9px] font-mono text-emerald-400 uppercase font-bold">Flash Code</p>
+                      <p className="text-xs font-mono text-emerald-400 uppercase font-bold">Flash Code</p>
                       <p className="text-sm font-mono font-extrabold text-white">{config.promoCode || 'NEX20'}</p>
                     </div>
                   )}
@@ -487,8 +508,8 @@ export default function StorefrontPublicPage() {
               </p>
               <div className="pt-2">
                 <a href="#catalog">
-                  <Button 
-                    style={{ backgroundColor: config.primaryColor, color: '#fff' }} 
+                  <Button
+                    style={{ backgroundColor: config.primaryColor, color: '#fff' }}
                     className={`px-10 py-6 text-base font-bold shadow-lg hover:opacity-90 transition-opacity ${
                       config.borderRadius === 'pill' ? 'rounded-full' : config.borderRadius === 'sharp' ? 'rounded-none' : 'rounded-xl'
                     }`}
@@ -552,12 +573,12 @@ export default function StorefrontPublicPage() {
             {products.length} Items Available
           </span>
         </div>
-        
+
         {products.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {products.map((product) => (
-              <div 
-                key={product.id} 
+              <div
+                key={product.id}
                 onClick={() => setSelectedProduct(product)}
                 className={`group rounded-2xl border overflow-hidden transition-all duration-200 hover:shadow-xl cursor-pointer flex flex-col ${
                   isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'
@@ -570,7 +591,7 @@ export default function StorefrontPublicPage() {
                     <Store className="w-16 h-16 text-zinc-300" />
                   )}
                   {product.sku && (
-                    <span className="absolute top-3 left-3 text-[10px] font-mono bg-black/70 text-white px-2 py-0.5 rounded-md">
+                    <span className="absolute top-3 left-3 text-xs font-mono bg-black/70 text-white px-2 py-0.5 rounded-md">
                       SKU: {product.sku}
                     </span>
                   )}
@@ -579,23 +600,23 @@ export default function StorefrontPublicPage() {
                 <div className="p-5 flex flex-col flex-1 space-y-2">
                   <h3 className="font-bold text-base line-clamp-1">{product.name}</h3>
                   <p className="text-xs text-zinc-500 line-clamp-2 leading-snug">
-                    {product.description || 'Premium quality item from our store inventory.'}
+                    {product.description || ''}
                   </p>
-                  
+
                   <div className="mt-auto pt-4 flex items-center justify-between border-t border-zinc-100">
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-zinc-400 block">Price</span>
+                      <span className="text-xs uppercase font-bold text-zinc-400 block">Price</span>
                       <span className="font-extrabold text-lg text-emerald-600">RM {(product.price || 0).toFixed(2)}</span>
                     </div>
 
-                    <a 
-                      href={formatWhatsAppLink(product.name, product.price)} 
-                      target="_blank" 
+                    <a
+                      href={hasWhatsApp ? formatWhatsAppLink(product.name, product.price) : undefined}
+                      target="_blank"
                       rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => { if (hasWhatsApp) e.stopPropagation(); }}
                     >
-                      <Button 
-                        size="sm" 
+                      <Button
+                        size="sm"
                         style={{ backgroundColor: config.primaryColor, color: '#fff' }}
                         className="text-xs font-bold gap-1 shadow"
                       >
@@ -612,19 +633,21 @@ export default function StorefrontPublicPage() {
             <Store className="w-12 h-12 text-zinc-300 mx-auto" />
             <h3 className="text-lg font-bold text-zinc-900">No Catalog Products Available</h3>
             <p className="text-xs text-zinc-500 max-w-sm mx-auto">
-              This store hasn't published active products yet. Check back soon or message us on WhatsApp!
+              This store hasn't published active products yet. Check back soon!
             </p>
-            <a href={formatWhatsAppLink()} target="_blank" rel="noopener noreferrer" className="inline-block pt-2">
-              <Button size="sm" className="gap-2">
-                <Phone className="w-3.5 h-3.5" /> Inquiry on WhatsApp
-              </Button>
-            </a>
+            {hasWhatsApp && (
+              <a href={formatWhatsAppLink()} target="_blank" rel="noopener noreferrer" className="inline-block pt-2">
+                <Button size="sm" className="gap-2">
+                  <Phone className="w-3.5 h-3.5" /> Inquiry on WhatsApp
+                </Button>
+              </a>
+            )}
           </div>
         )}
       </section>
 
       {/* 7. Customer Testimonials */}
-      {config.testimonialsEnabled && config.testimonials?.length > 0 && (
+      {config.testimonialsEnabled && realReviews.length > 0 && (
         <section className={`px-6 py-16 border-t ${
           isDark ? 'border-zinc-800 bg-zinc-900/30' : 'border-zinc-200/60 bg-zinc-100/50'
         }`}>
@@ -635,12 +658,12 @@ export default function StorefrontPublicPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {config.testimonials.map((t: any, idx: number) => (
+              {realReviews.map((t: any, idx: number) => (
                 <div key={idx} className="p-6 bg-white rounded-2xl border border-zinc-200 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-bold text-sm text-zinc-900">{t.name}</p>
-                      <p className="text-[11px] text-zinc-400">{t.role}</p>
+                      <p className="text-xs text-zinc-400">{t.role}</p>
                     </div>
                     <div className="flex text-amber-400">
                       {[...Array(t.rating || 5)].map((_, i) => (
@@ -693,7 +716,7 @@ export default function StorefrontPublicPage() {
           <span>© {new Date().getFullYear()} {business.name}. Powered by</span>
           <a href="/fund" className="text-zinc-600 hover:text-rose-600 font-semibold transition-colors inline-flex items-center gap-1">
             <span>NEX Platform</span>
-            <span className="text-[10px] text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded-full border border-rose-200">
+            <span className="text-xs text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded-full border border-rose-200">
               ❤️ Support Founder
             </span>
           </a>
@@ -712,7 +735,7 @@ export default function StorefrontPublicPage() {
                 <Bot className="w-6 h-6 text-emerald-400" />
                 <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full absolute -top-1 -right-1 ring-2 ring-zinc-900 animate-pulse" />
               </div>
-              <span className="text-xs font-bold pr-1">Ask AI Assistant</span>
+              <span className="text-xs font-bold pr-1">Ask a question</span>
             </button>
           ) : (
             <div className="w-[360px] sm:w-[400px] h-[520px] bg-white rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
@@ -724,13 +747,13 @@ export default function StorefrontPublicPage() {
                   </div>
                   <div>
                     <h4 className="text-xs font-bold flex items-center gap-1.5">
-                      {business.name} AI Concierge <Sparkles className="w-3 h-3 text-emerald-400" />
+                      {business.name} Assistant <Sparkles className="w-3 h-3 text-emerald-400" />
                     </h4>
-                    <p className="text-[10px] text-zinc-400">Real-time storefront shopping assistant</p>
+                    <p className="text-xs text-zinc-400">Real-time storefront shopping assistant</p>
                   </div>
                 </div>
 
-                <button onClick={() => setIsAiOpen(false)} className="text-zinc-400 hover:text-white">
+                <button aria-label="Close" onClick={() => setIsAiOpen(false)} className="text-zinc-400 hover:text-white">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -738,32 +761,32 @@ export default function StorefrontPublicPage() {
               {/* Chat Stream */}
               <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-zinc-50/50 text-xs">
                 {chatMessages.map((msg, i) => (
-                  <div 
-                    key={i} 
+                  <div
+                    key={i}
                     className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                   >
                     <div className={`p-3 rounded-2xl max-w-[85%] whitespace-pre-wrap leading-relaxed shadow-xs ${
-                      msg.sender === 'user' 
-                        ? 'bg-zinc-900 text-white rounded-tr-none' 
+                      msg.sender === 'user'
+                        ? 'bg-zinc-900 text-white rounded-tr-none'
                         : 'bg-white text-zinc-800 border border-zinc-200 rounded-tl-none'
                     }`}>
                       {msg.text}
                     </div>
-                    <span className="text-[9px] text-zinc-400 mt-1 font-mono px-1">{msg.time}</span>
+                    <span className="text-xs text-zinc-400 mt-1 font-mono px-1">{msg.time}</span>
                   </div>
                 ))}
 
                 {isBotThinking && (
-                  <div className="flex items-center gap-2 text-zinc-400 italic text-[11px] p-2">
+                  <div className="flex items-center gap-2 text-zinc-400 italic text-xs p-2">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                    <span>AI Concierge is typing...</span>
+                    <span>Assistant is typing...</span>
                   </div>
                 )}
               </div>
 
               {/* Input Form */}
               <form onSubmit={handleSendChatMessage} className="p-3 bg-white border-t border-zinc-200 flex items-center gap-2">
-                <Input 
+                <Input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Ask about products, delivery, hours..."
@@ -788,7 +811,7 @@ export default function StorefrontPublicPage() {
               ) : (
                 <Store className="w-16 h-16 text-zinc-300" />
               )}
-              <button 
+              <button aria-label="Close"
                 onClick={handleCloseModal}
                 className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 transition-colors"
               >
@@ -799,11 +822,11 @@ export default function StorefrontPublicPage() {
             <div className="p-6 space-y-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  <span className="text-xs uppercase font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                     {selectedProduct.category || 'Featured Item'}
                   </span>
                   {purchaseType === 'subscription' && (
-                    <span className="text-[10px] uppercase font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-flex items-center gap-1">
+                    <span className="text-xs uppercase font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-flex items-center gap-1">
                       <Repeat className="w-2.5 h-2.5" /> Save 10% Auto-Ship
                     </span>
                   )}
@@ -865,7 +888,7 @@ export default function StorefrontPublicPage() {
                 <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-blue-600 tracking-wider">Subscription Rate</span>
+                      <span className="text-xs uppercase font-bold text-blue-600 tracking-wider">Subscription Rate</span>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-black text-blue-900">
                           RM {((selectedProduct.price || 0) * 0.9).toFixed(2)}
@@ -873,15 +896,15 @@ export default function StorefrontPublicPage() {
                         <span className="text-xs line-through text-zinc-400">
                           RM {(selectedProduct.price || 0).toFixed(2)}
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded">
+                        <span className="text-xs font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded">
                           Save 10%
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right">
-                      <label className="text-[10px] uppercase font-bold text-zinc-500 block mb-1">Frequency</label>
-                      <select 
+                      <label className="text-xs uppercase font-bold text-zinc-500 block mb-1">Frequency</label>
+                      <select
                         value={subscriptionFrequency}
                         onChange={(e) => setSubscriptionFrequency(e.target.value as any)}
                         className="text-xs font-semibold bg-white border border-zinc-200 rounded-lg px-2.5 py-1.5 text-zinc-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -894,15 +917,15 @@ export default function StorefrontPublicPage() {
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-blue-100">
-                    <label className="text-[11px] font-medium text-zinc-600 block">Subscriber Details</label>
+                    <label className="text-xs font-medium text-zinc-600 block">Subscriber Details</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Input 
+                      <Input
                         placeholder="Your full name"
                         value={subscriberName}
                         onChange={(e) => setSubscriberName(e.target.value)}
                         className="bg-white text-xs h-8"
                       />
-                      <Input 
+                      <Input
                         placeholder="your.email@example.com"
                         type="email"
                         value={subscriberEmail}
@@ -925,7 +948,7 @@ export default function StorefrontPublicPage() {
                       onError={(err) => alert(`PayPal subscription error: ${err}`)}
                     />
                   </div>
-                  <p className="text-[10px] text-zinc-500 text-center flex items-center justify-center gap-1">
+                  <p className="text-xs text-zinc-500 text-center flex items-center justify-center gap-1">
                     <ShieldCheck className="w-3 h-3 text-emerald-600" />
                     <span>Cancel or modify your subscription at any time via PayPal.</span>
                   </p>
@@ -938,20 +961,25 @@ export default function StorefrontPublicPage() {
                   product={{ id: selectedProduct.id, name: selectedProduct.name, price: Number(selectedProduct.price) || 0, stock: typeof selectedProduct.stock === 'number' ? selectedProduct.stock : undefined }}
                   clientId={checkoutConfig.clientId}
                   whatsappLink={formatWhatsAppLink(selectedProduct.name, selectedProduct.price)}
+                  shipping={config.shipping}
                 />
               ) : (
                 /* ONE-TIME ORDER VIA WHATSAPP */
                 <div className="flex items-center justify-between pt-4 border-t border-zinc-100">
                   <div>
-                    <span className="text-[10px] text-zinc-400 font-bold uppercase block">One-Time Price</span>
+                    <span className="text-xs text-zinc-400 font-bold uppercase block">One-Time Price</span>
                     <span className="text-2xl font-extrabold text-zinc-900">RM {(selectedProduct.price || 0).toFixed(2)}</span>
                   </div>
 
-                  <a href={formatWhatsAppLink(selectedProduct.name, selectedProduct.price)} target="_blank" rel="noopener noreferrer">
-                    <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                      <Phone className="w-4 h-4" /> Order via WhatsApp
-                    </Button>
-                  </a>
+                  {hasWhatsApp ? (
+                    <a href={formatWhatsAppLink(selectedProduct.name, selectedProduct.price)} target="_blank" rel="noopener noreferrer">
+                      <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                        <Phone className="w-4 h-4" /> Order via WhatsApp
+                      </Button>
+                    </a>
+                  ) : (
+                    <span className="text-xs text-zinc-500 max-w-[12rem] text-right">This store isn't taking orders online yet.</span>
+                  )}
                 </div>
               )}
             </div>

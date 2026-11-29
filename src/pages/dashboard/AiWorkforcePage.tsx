@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { 
   Bot, 
   FileText, 
@@ -27,12 +28,14 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { limitsFor } from '@/constants/planLimits';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { authFetch } from '@/lib/api';
+import { loadKnowledgeForAi } from '@/services/knowledge';
 
 export interface AgentDefinition {
   id: string;
@@ -169,6 +172,13 @@ const DEFAULT_AGENTS: AgentDefinition[] = [
 export default function AiWorkforcePage() {
   const { user, business } = useAuth();
   const { toastSuccess, toastError, toastWarning } = useToast();
+  // The plan sets how many agents can run. Agents are allowed in list order.
+  const planLimits = limitsFor(business?.subscription);
+  const agentAllowed = (agentId: string) => {
+    if (planLimits.agents === null) return true;
+    const idx = agents.findIndex(a => a.id === agentId);
+    return idx > -1 && idx < planLimits.agents;
+  };
 
   const storageKey = `nex_ai_agents_${business?.id || 'default'}`;
   const logsKey = `nex_ai_logs_${business?.id || 'default'}`;
@@ -222,6 +232,40 @@ export default function AiWorkforcePage() {
   const [isSyncingWorkforce, setIsSyncingWorkforce] = useState(false);
   const [syncReports, setSyncReports] = useState<any[] | null>(null);
 
+  // Agent setup is saved to Firestore (ai_workforce/{businessId}) so it follows the seller to
+  // any device. localStorage is kept as a fast first paint and offline fallback.
+  const cloudLoaded = useRef(false);
+  useEffect(() => {
+    cloudLoaded.current = false;
+    if (!business?.id || !user) return;
+    let cancelled = false;
+    getDoc(doc(db, 'ai_workforce', business.id))
+      .then(snap => {
+        if (cancelled) return;
+        const data = snap.data();
+        if (Array.isArray(data?.agents) && data.agents.length > 0) setAgents(data.agents);
+        if (Array.isArray(data?.logs)) setLogs(prev => (prev.length ? prev : data.logs));
+      })
+      .catch(err => console.warn('Could not load saved agents:', err))
+      .finally(() => { if (!cancelled) cloudLoaded.current = true; });
+    return () => { cancelled = true; };
+  }, [business?.id, user?.uid]);
+
+  useEffect(() => {
+    if (!cloudLoaded.current || !business?.id || !user) return;
+    const t = setTimeout(() => {
+      // Firestore rejects undefined values, so round-trip through JSON to drop them.
+      const payload = JSON.parse(JSON.stringify({ agents, logs: logs.slice(0, 20) }));
+      setDoc(doc(db, 'ai_workforce', business.id), {
+        businessId: business.id,
+        userId: user.uid,
+        ...payload,
+        updatedAt: new Date().toISOString()
+      }).catch(err => console.warn('Could not save agents:', err));
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [agents, logs, business?.id, user?.uid]);
+
   // Persist agents
   useEffect(() => {
     try {
@@ -271,6 +315,10 @@ export default function AiWorkforcePage() {
   // Run a task directly with an agent
   const handleExecuteTask = async (agent: AgentDefinition, promptText: string) => {
     if (!promptText.trim()) return;
+    if (!agentAllowed(agent.id)) {
+      toastWarning(`The ${planLimits.name} plan includes ${planLimits.agents} AI agent${planLimits.agents === 1 ? '' : 's'}. Upgrade on the Subscriptions page to use ${agent.name}.`);
+      return;
+    }
     setIsGenerating(true);
 
     const storeContext = {
@@ -284,6 +332,7 @@ export default function AiWorkforcePage() {
     };
 
     try {
+      const knowledge = await loadKnowledgeForAi(business?.id, user?.uid);
       const res = await authFetch('/api/ai/agent-run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -292,7 +341,7 @@ export default function AiWorkforcePage() {
           agentName: agent.name,
           taskPrompt: promptText,
           systemInstruction: agent.systemInstruction.replace('{STORE_NAME}', business?.name || 'our store'),
-          context: storeContext,
+          context: { ...storeContext, knowledge },
           tone: agent.tone,
           temperature: agent.temperature
         })
@@ -339,17 +388,23 @@ export default function AiWorkforcePage() {
 
   // Run Workforce Sync
   const handleRunWorkforceSync = async () => {
+    if (planLimits.agents !== null && planLimits.agents < 4) {
+      toastWarning(`Workforce sync runs all 4 agents, which needs the Growth Pro plan or higher. You're on ${planLimits.name}.`);
+      return;
+    }
     setIsSyncingWorkforce(true);
     setActiveTab('sync');
 
     try {
+      const knowledge = await loadKnowledgeForAi(business?.id, user?.uid);
       const res = await authFetch('/api/ai/sync-workforce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           businessName: business?.name || 'Your Business',
           businessDescription: business?.description || '',
-          products: products.slice(0, 10)
+          products: products.slice(0, 10),
+          knowledge
         })
       });
 
@@ -371,6 +426,8 @@ export default function AiWorkforcePage() {
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         };
         setLogs(prev => [newLog, ...prev]);
+      } else if (data.error) {
+        toastError(data.error);
       }
     } catch (e: any) {
       toastError('Failed to run workforce sync');
@@ -463,7 +520,7 @@ export default function AiWorkforcePage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-black tracking-tight text-zinc-900">AI Workforce</h1>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Autonomous Engine Online
                 </span>
@@ -500,7 +557,7 @@ export default function AiWorkforcePage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Active Agents</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Active Agents</p>
             <p className="text-2xl font-black text-zinc-900 mt-1">
               {agents.filter(a => a.status === 'Active').length} <span className="text-xs text-zinc-400 font-normal">/ {agents.length}</span>
             </p>
@@ -512,7 +569,7 @@ export default function AiWorkforcePage() {
 
         <div className="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Tasks Executed</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Tasks Executed</p>
             <p className="text-2xl font-black text-zinc-900 mt-1">
               {agents.reduce((acc, a) => acc + a.tasksCompleted, 0)}
             </p>
@@ -524,7 +581,7 @@ export default function AiWorkforcePage() {
 
         <div className="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Avg Response Time</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Avg Response Time</p>
             <p className="text-2xl font-black text-zinc-900 mt-1">1.1s</p>
           </div>
           <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
@@ -534,7 +591,7 @@ export default function AiWorkforcePage() {
 
         <div className="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Core AI Engine</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Core AI Engine</p>
             <p className="text-base font-bold text-zinc-900 mt-1">Gemini 2.5</p>
           </div>
           <div className="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -599,7 +656,7 @@ export default function AiWorkforcePage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="font-bold text-zinc-900 text-base">{agent.name}</h3>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
                             isActive 
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
                               : 'bg-zinc-100 text-zinc-600 border-zinc-200'
@@ -632,12 +689,12 @@ export default function AiWorkforcePage() {
                   {/* Capabilities Tags */}
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {agent.capabilities.slice(0, 3).map((cap, i) => (
-                      <span key={i} className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/60">
+                      <span key={i} className="text-xs font-semibold px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/60">
                         {cap}
                       </span>
                     ))}
                     {agent.capabilities.length > 3 && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500">
+                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500">
                         +{agent.capabilities.length - 3}
                       </span>
                     )}
@@ -645,7 +702,7 @@ export default function AiWorkforcePage() {
 
                   {/* Quick One-Click Tasks */}
                   <div className="pt-2">
-                    <p className="text-[11px] font-bold text-zinc-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                       <Zap className="w-3 h-3 text-amber-500" /> One-Click Direct Actions:
                     </p>
                     <div className="space-y-1.5">
@@ -659,7 +716,7 @@ export default function AiWorkforcePage() {
                           className="w-full text-left px-3 py-2 rounded-lg bg-zinc-50 hover:bg-emerald-50/70 border border-zinc-200 hover:border-emerald-300 text-xs font-semibold text-zinc-800 hover:text-emerald-900 transition-all flex items-center justify-between group"
                         >
                           <span className="truncate">{qt.label}</span>
-                          <span className="text-[10px] text-zinc-400 group-hover:text-emerald-700 font-bold shrink-0 ml-2">Run →</span>
+                          <span className="text-xs text-zinc-400 group-hover:text-emerald-700 font-bold shrink-0 ml-2">Run →</span>
                         </button>
                       ))}
                     </div>
@@ -737,10 +794,10 @@ export default function AiWorkforcePage() {
                       </div>
                       <div>
                         <h4 className="font-bold text-zinc-900 text-sm">{report.agentName}</h4>
-                        <span className="text-[10px] text-zinc-400 font-mono">Engine: {report.source}</span>
+                        <span className="text-xs text-zinc-400 font-mono">Engine: {report.source}</span>
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
                       Completed
                     </span>
                   </div>
@@ -815,14 +872,14 @@ export default function AiWorkforcePage() {
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-zinc-900">{log.agentName}</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
+                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
                         {log.model}
                       </span>
-                      <span className="text-[10px] text-zinc-400 font-mono">
+                      <span className="text-xs text-zinc-400 font-mono">
                         {log.executionMs}ms
                       </span>
                     </div>
-                    <span className="text-zinc-400 text-[11px] font-mono">{log.timestamp}</span>
+                    <span className="text-zinc-400 text-xs font-mono">{log.timestamp}</span>
                   </div>
 
                   <p className="text-xs font-semibold text-zinc-800">
@@ -840,7 +897,7 @@ export default function AiWorkforcePage() {
                         navigator.clipboard.writeText(log.output);
                         toastSuccess('Task result copied to clipboard!');
                       }}
-                      className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1"
+                      className="text-xs font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1"
                     >
                       <Copy className="w-3 h-3" /> Copy Output
                     </button>
@@ -865,7 +922,7 @@ export default function AiWorkforcePage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-zinc-900 text-sm">{testingAgent.name}</h3>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                       Live Testing
                     </span>
                   </div>
@@ -873,7 +930,7 @@ export default function AiWorkforcePage() {
                 </div>
               </div>
 
-              <button
+              <button aria-label="Close"
                 onClick={() => setTestingAgent(null)}
                 className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200 transition-colors"
               >
@@ -883,7 +940,7 @@ export default function AiWorkforcePage() {
 
             {/* Quick Action Suggestion Chips */}
             <div className="px-4 py-2.5 bg-zinc-100/70 border-b border-zinc-200 flex items-center gap-1.5 overflow-x-auto text-xs">
-              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
+              <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-emerald-600" /> Suggestions:
               </span>
               {testingAgent.quickTasks.map((qt, i) => (
@@ -891,7 +948,7 @@ export default function AiWorkforcePage() {
                   key={i}
                   disabled={isGenerating}
                   onClick={() => handleExecuteTask(testingAgent, qt.prompt)}
-                  className="px-2.5 py-1 rounded-full bg-white border border-zinc-300 text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 text-[11px] font-semibold whitespace-nowrap transition-colors shadow-2xs"
+                  className="px-2.5 py-1 rounded-full bg-white border border-zinc-300 text-zinc-700 hover:border-emerald-500 hover:text-emerald-700 text-xs font-semibold whitespace-nowrap transition-colors shadow-2xs"
                 >
                   {qt.label}
                 </button>
@@ -902,7 +959,7 @@ export default function AiWorkforcePage() {
             <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-zinc-50/50">
               {testHistory.map((msg, i) => (
                 <div key={i} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 mb-1 px-1">
+                  <div className="flex items-center gap-1.5 text-xs text-zinc-400 mb-1 px-1">
                     <span>{msg.role === 'user' ? 'You' : testingAgent.name}</span>
                     <span>•</span>
                     <span>{msg.time}</span>
@@ -922,7 +979,7 @@ export default function AiWorkforcePage() {
                           navigator.clipboard.writeText(msg.text);
                           toastSuccess('Copied to clipboard');
                         }}
-                        className="text-[10px] text-zinc-500 hover:text-zinc-800 flex items-center gap-1 font-semibold"
+                        className="text-xs text-zinc-500 hover:text-zinc-800 flex items-center gap-1 font-semibold"
                       >
                         <Copy className="w-3 h-3" /> Copy
                       </button>
@@ -981,7 +1038,7 @@ export default function AiWorkforcePage() {
                 <h3 className="font-bold text-sm text-zinc-900">Agent Operating Instructions</h3>
                 <p className="text-xs text-zinc-500">{instructionsAgent.name} System Prompt</p>
               </div>
-              <button onClick={() => setInstructionsAgent(null)} className="p-1.5 text-zinc-400 hover:text-zinc-700">
+              <button aria-label="Close" onClick={() => setInstructionsAgent(null)} className="p-1.5 text-zinc-400 hover:text-zinc-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -991,7 +1048,7 @@ export default function AiWorkforcePage() {
                 <label className="text-xs font-bold text-zinc-700 block mb-1">
                   Core Directives & Behavioral Guidelines
                 </label>
-                <p className="text-[11px] text-zinc-500 mb-2">
+                <p className="text-xs text-zinc-500 mb-2">
                   This system prompt instructs the agent how to answer queries, what policies to follow, and the exact persona to assume.
                 </p>
                 <textarea
@@ -1005,7 +1062,7 @@ export default function AiWorkforcePage() {
                 />
               </div>
 
-              <div className="p-3 bg-zinc-100 rounded-xl text-[11px] text-zinc-600 space-y-1">
+              <div className="p-3 bg-zinc-100 rounded-xl text-xs text-zinc-600 space-y-1">
                 <p className="font-bold text-zinc-700">Dynamic Context Variables Available:</p>
                 <p>• <code>{'{STORE_NAME}'}</code> - Injects your verified business name ({business?.name || 'Your Store'})</p>
                 <p>• <code>{'{CATALOG}'}</code> - Automatically loads available live store products</p>
@@ -1059,7 +1116,7 @@ export default function AiWorkforcePage() {
                 <h3 className="font-bold text-sm text-zinc-900">Configure {configuringAgent.name}</h3>
                 <p className="text-xs text-zinc-500">Persona, Tone, and Functional Authorities</p>
               </div>
-              <button onClick={() => setConfiguringAgent(null)} className="p-1.5 text-zinc-400 hover:text-zinc-700">
+              <button aria-label="Close" onClick={() => setConfiguringAgent(null)} className="p-1.5 text-zinc-400 hover:text-zinc-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1117,7 +1174,7 @@ export default function AiWorkforcePage() {
                   onChange={(e) => setConfiguringAgent({ ...configuringAgent, temperature: parseFloat(e.target.value) })}
                   className="w-full accent-emerald-600 cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-zinc-400 font-semibold mt-1">
+                <div className="flex justify-between text-xs text-zinc-400 font-semibold mt-1">
                   <span>Strict & Deterministic (0.1)</span>
                   <span>Creative & Expansive (1.0)</span>
                 </div>
@@ -1192,7 +1249,7 @@ export default function AiWorkforcePage() {
                   <p className="text-xs text-zinc-500">Deploy a new specialized AI role</p>
                 </div>
               </div>
-              <button onClick={() => setIsCreatingAgent(false)} className="p-1.5 text-zinc-400 hover:text-zinc-700">
+              <button aria-label="Close" onClick={() => setIsCreatingAgent(false)} className="p-1.5 text-zinc-400 hover:text-zinc-700">
                 <X className="w-5 h-5" />
               </button>
             </div>

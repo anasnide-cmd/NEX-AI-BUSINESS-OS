@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { runAutomationsFor } from '@/services/automations';
 
 export default function CustomersPage() {
   const { user, business } = useAuth();
@@ -46,7 +47,7 @@ export default function CustomersPage() {
     if (!business?.id || !user) return;
     setSubmitting(true);
     try {
-      await addDoc(collection(db, 'customers'), {
+      const customerRef = await addDoc(collection(db, 'customers'), {
         businessId: business.id,
         userId: user.uid,
         name: formData.name,
@@ -56,6 +57,13 @@ export default function CustomersPage() {
         spent: 0,
         lastActive: new Date().toLocaleDateString(),
         createdAt: serverTimestamp()
+      });
+      // Runs in the background; automation errors never block saving the customer.
+      runAutomationsFor('new_customer', {
+        businessId: business.id,
+        userId: user.uid,
+        storeName: business.name,
+        customer: { id: customerRef.id, name: formData.name, email: formData.email, phone: formData.phone, spent: 0 }
       });
       setIsAdding(false);
       setFormData({ name: '', email: '', phone: '' });
@@ -84,7 +92,7 @@ export default function CustomersPage() {
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-lg w-full max-w-md overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-zinc-100 dark:border-zinc-800">
               <h2 className="font-semibold text-zinc-900 dark:text-white">Add New Customer</h2>
-              <button onClick={() => setIsAdding(false)} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
+              <button aria-label="Close" onClick={() => setIsAdding(false)} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
                 <X className="w-5 h-5" />
               </button>
             </div>

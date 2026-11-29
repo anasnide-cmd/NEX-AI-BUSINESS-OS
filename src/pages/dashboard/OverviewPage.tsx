@@ -48,7 +48,7 @@ export default function OverviewPage() {
     const calculateActive = () => {
       const now = Date.now();
       // Active if pinged within last 12 seconds
-      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 12000));
+      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 75000));
       setLiveViewersCount(active.length);
       setLastSecondUpdate(prev => (prev + 1) % 60);
     };
@@ -138,7 +138,7 @@ export default function OverviewPage() {
               <span className="text-xs font-mono uppercase tracking-widest text-emerald-400 font-bold">
                 Real-Time Storefront Traffic
               </span>
-              <span className="text-[10px] text-zinc-400 font-mono bg-zinc-800/80 px-2 py-0.5 rounded border border-zinc-700">
+              <span className="text-xs text-zinc-400 font-mono bg-zinc-800/80 px-2 py-0.5 rounded border border-zinc-700">
                 Sync sec-by-sec ({lastSecondUpdate}s)
               </span>
             </div>

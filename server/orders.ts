@@ -1,4 +1,5 @@
 import { FieldValue, Firestore } from 'firebase-admin/firestore';
+import { countStorefrontOrder } from './usage';
 
 export async function findOrderByPayPalOrderId(db: Firestore, paypalOrderId: string) {
   const snap = await db.collection('orders').where('paypalOrderId', '==', paypalOrderId).limit(1).get();
@@ -40,17 +41,23 @@ export async function finalizeStorefrontOrder(
       updatedAt: FieldValue.serverTimestamp()
     });
 
+    let stockShort = false;
     productSnaps.forEach((snap, i) => {
       if (!snap.exists) return;
       const stock = snap.data()?.stock;
       if (typeof stock === 'number') {
+        if (stock < lineItems[i].quantity) stockShort = true;
         tx.update(productRefs[i], { stock: Math.max(0, stock - lineItems[i].quantity) });
       }
     });
+    // Paid, but another order took the last units first. Flag it so the seller contacts the buyer.
+    if (stockShort) tx.update(orderRef, { stockWarning: true });
     return 'paid' as const;
   });
 
   if (outcome === 'paid') {
+    const paid = (await orderRef.get()).data();
+    await countStorefrontOrder(paid?.businessId).catch(err => console.warn('Could not count storefront order:', err));
     await recordCustomer(db, orderId).catch(err => console.warn('Could not record storefront customer:', err));
   }
   return outcome;

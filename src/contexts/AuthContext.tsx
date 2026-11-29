@@ -44,7 +44,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const userDocRef = doc(db, 'users', currentUser.uid);
           const userSnap = await getDoc(userDocRef);
-          const isFounderEmail = currentUser.email === FOUNDER_ADMIN_EMAIL;
+          // Only a verified sign-in to the founder's email counts (matches isAdmin() in firestore.rules).
+          const isFounderEmail = currentUser.email === FOUNDER_ADMIN_EMAIL && currentUser.emailVerified;
           
           if (!userSnap.exists()) {
             const role = isFounderEmail ? 'Admin' : 'Merchant';
@@ -63,7 +64,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         } catch (err) {
           console.warn("Offline or network issue accessing user role document, falling back to local determination:", err);
-          const isFounderEmail = currentUser.email === FOUNDER_ADMIN_EMAIL;
+          // Only a verified sign-in to the founder's email counts (matches isAdmin() in firestore.rules).
+          const isFounderEmail = currentUser.email === FOUNDER_ADMIN_EMAIL && currentUser.emailVerified;
           setUserRole(isFounderEmail ? 'Admin' : 'Merchant');
           setIsAdmin(isFounderEmail);
         }

@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { isSampleReview } from '@/lib/sampleContent';
+import { storeWhatsAppDigits } from '@/lib/whatsapp';
 import { 
   Store, Save, Layout, Palette, Type, Loader2, ExternalLink, Monitor, Smartphone, 
   Sparkles, Clock, MessageSquare, HelpCircle, Tag, Award, Star, Phone, MapPin, 
@@ -134,20 +136,20 @@ export default function StorefrontBuilderPage() {
         promoSubheadline: storedConfig.promoSubheadline || 'Enjoy 15% OFF on your first purchase.',
         promoCode: storedConfig.promoCode || 'WELCOME15',
         promoEndsInHours: storedConfig.promoEndsInHours || 24,
-        testimonialsEnabled: storedConfig.testimonialsEnabled ?? true,
-        testimonials: storedConfig.testimonials || [
-          { name: 'Ahmad Daniel', role: 'Verified Customer', text: 'Excellent service and super fast shipping!', rating: 5 },
-          { name: 'Sarah Lee', role: 'Repeat Buyer', text: 'Top notch product quality. Will definitely order again!', rating: 5 }
-        ],
+        testimonialsEnabled: storedConfig.testimonialsEnabled ?? false,
+        // Only the seller's own reviews; made-up samples from older versions are dropped.
+        testimonials: (storedConfig.testimonials || []).filter((t: any) => !isSampleReview(t)),
         faqEnabled: storedConfig.faqEnabled ?? true,
         faqs: storedConfig.faqs || [
           { question: 'How do I place an order?', answer: 'Browse our catalog, click Buy, or order directly via WhatsApp.' },
-          { question: 'What payment methods do you accept?', answer: 'We accept Online Banking (FPX), Credit Cards, and E-Wallets.' }
+          { question: 'What payment methods do you accept?', answer: 'Edit this answer to list the payment methods you actually accept.' }
         ],
         hoursEnabled: storedConfig.hoursEnabled ?? true,
-        businessHours: storedConfig.businessHours || 'Mon - Sun: 9:00 AM - 9:00 PM',
-        address: storedConfig.address || 'Kuala Lumpur, Malaysia',
-        whatsappPhone: storedConfig.whatsappPhone || '+60123456789',
+        businessHours: storedConfig.businessHours || '',
+        address: storedConfig.address || '',
+        shippingInfo: storedConfig.shippingInfo || '',
+        shipping: storedConfig.shipping || { enabled: false, westFee: 8, eastFee: 15, freeOver: 0, pickup: false },
+        whatsappPhone: storeWhatsAppDigits(storedConfig.whatsappPhone) ? storedConfig.whatsappPhone : '',
         aiWidgetEnabled: storedConfig.aiWidgetEnabled ?? true
       });
     }
@@ -182,7 +184,9 @@ export default function StorefrontBuilderPage() {
     setConfig({
       ...preset,
       // Retain business custom address/phone if present
-      whatsappPhone: config.whatsappPhone || preset.whatsappPhone,
+      whatsappPhone: config.whatsappPhone,
+      shippingInfo: config.shippingInfo,
+      shipping: config.shipping,
       address: config.address || preset.address,
     });
 
@@ -236,8 +240,6 @@ export default function StorefrontBuilderPage() {
         }
       });
       
-      // Simulate build & static deployment delay
-      await new Promise(resolve => setTimeout(resolve, 2000));
       
       const mockUrl = `${window.location.origin}/store/${business.id}`;
       setDeployedUrl(mockUrl);
@@ -340,7 +342,7 @@ export default function StorefrontBuilderPage() {
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
             <div>
               <span className="font-bold text-emerald-900">Your Storefront is Live!</span>
-              <p className="text-zinc-600 mt-0.5 font-mono text-[11px]">{deployedUrl}</p>
+              <p className="text-zinc-600 mt-0.5 font-mono text-xs">{deployedUrl}</p>
             </div>
           </div>
           <a 
@@ -365,7 +367,7 @@ export default function StorefrontBuilderPage() {
             <button
               type="button"
               onClick={() => setActiveTab('niche')}
-              className={`py-2 px-1 text-[11px] font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
+              className={`py-2 px-1 text-xs font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
                 activeTab === 'niche' ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-200/60'
               }`}
             >
@@ -376,7 +378,7 @@ export default function StorefrontBuilderPage() {
             <button
               type="button"
               onClick={() => setActiveTab('theme')}
-              className={`py-2 px-1 text-[11px] font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
+              className={`py-2 px-1 text-xs font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
                 activeTab === 'theme' ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-200/60'
               }`}
             >
@@ -387,7 +389,7 @@ export default function StorefrontBuilderPage() {
             <button
               type="button"
               onClick={() => setActiveTab('header')}
-              className={`py-2 px-1 text-[11px] font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
+              className={`py-2 px-1 text-xs font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
                 activeTab === 'header' ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-200/60'
               }`}
             >
@@ -398,7 +400,7 @@ export default function StorefrontBuilderPage() {
             <button
               type="button"
               onClick={() => setActiveTab('blocks')}
-              className={`py-2 px-1 text-[11px] font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
+              className={`py-2 px-1 text-xs font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
                 activeTab === 'blocks' ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-200/60'
               }`}
             >
@@ -409,7 +411,7 @@ export default function StorefrontBuilderPage() {
             <button
               type="button"
               onClick={() => setActiveTab('contact')}
-              className={`py-2 px-1 text-[11px] font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
+              className={`py-2 px-1 text-xs font-bold rounded-lg flex flex-col items-center gap-1 transition-all ${
                 activeTab === 'contact' ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-200/60'
               }`}
             >
@@ -457,19 +459,19 @@ export default function StorefrontBuilderPage() {
                             <div className="flex items-center gap-2">
                               <h4 className="text-xs font-bold text-zinc-900">{niche.name}</h4>
                               {isSelected && (
-                                <span className="bg-emerald-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
+                                <span className="bg-emerald-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
                                   Active Niche
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">{niche.description}</p>
+                            <p className="text-xs text-zinc-500 mt-0.5 leading-snug">{niche.description}</p>
                           </div>
                         </div>
 
                         <Button 
                           size="sm" 
                           variant={isSelected ? "default" : "outline"}
-                          className={`text-[10px] h-7 px-2.5 shrink-0 ${isSelected ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}
+                          className={`text-xs h-7 px-2.5 shrink-0 ${isSelected ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleApplyNichePreset(niche.id);
@@ -500,11 +502,11 @@ export default function StorefrontBuilderPage() {
                     <label className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
                       <Sliders className="w-4 h-4 text-emerald-600" /> Storefront UI Layout Theme
                     </label>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase">
                       {(config.layoutStyle || 'modern')} Layout
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-500 leading-snug">
+                  <p className="text-xs text-zinc-500 leading-snug">
                     Select a predefined UI layout. Switching layouts rearranges your hero header, section framing, cards, and CTA buttons in real time!
                   </p>
 
@@ -542,12 +544,12 @@ export default function StorefrontBuilderPage() {
                                 {themeItem.name}
                                 {isCurrent && <Check className="w-3.5 h-3.5 text-emerald-600" />}
                               </h4>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700 shrink-0">
+                              <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700 shrink-0">
                                 {themeItem.badge}
                               </span>
                             </div>
-                            <p className="text-[10px] text-zinc-500 font-medium truncate">{themeItem.tagline}</p>
-                            <p className="text-[10px] text-zinc-400 mt-0.5 leading-tight line-clamp-1">{themeItem.desc}</p>
+                            <p className="text-xs text-zinc-500 font-medium truncate">{themeItem.tagline}</p>
+                            <p className="text-xs text-zinc-400 mt-0.5 leading-tight line-clamp-1">{themeItem.desc}</p>
                           </div>
                         </div>
                       );
@@ -569,7 +571,7 @@ export default function StorefrontBuilderPage() {
                         }`}
                       >
                         <span className="w-4 h-4 rounded-full border border-black/10 shrink-0 shadow-xs" style={{ backgroundColor: c.hex }} />
-                        <span className="truncate text-[10px]">{c.name}</span>
+                        <span className="truncate text-xs">{c.name}</span>
                       </button>
                     ))}
                   </div>
@@ -610,7 +612,7 @@ export default function StorefrontBuilderPage() {
                         }`}
                       >
                         <div 
-                          className="w-full h-8 rounded-md mb-2 border border-zinc-200 flex items-center justify-center font-bold text-[10px]"
+                          className="w-full h-8 rounded-md mb-2 border border-zinc-200 flex items-center justify-center font-bold text-xs"
                           style={{ backgroundColor: mode.bg, color: mode.text }}
                         >
                           Aa
@@ -636,7 +638,7 @@ export default function StorefrontBuilderPage() {
                       >
                         <div>
                           <p className="font-semibold">{f.label}</p>
-                          <p className={`text-[11px] opacity-80 mt-0.5 ${f.id === 'serif' ? 'font-serif' : f.id === 'mono' ? 'font-mono' : 'font-sans'}`}>
+                          <p className={`text-xs opacity-80 mt-0.5 ${f.id === 'serif' ? 'font-serif' : f.id === 'mono' ? 'font-mono' : 'font-sans'}`}>
                             {f.sample}
                           </p>
                         </div>
@@ -698,7 +700,7 @@ export default function StorefrontBuilderPage() {
                   {config.announcementEnabled && (
                     <div className="space-y-2.5 pt-1">
                       <div>
-                        <label className="block text-[10px] font-semibold text-zinc-500 uppercase mb-1">Notice Message</label>
+                        <label className="block text-xs font-semibold text-zinc-500 uppercase mb-1">Notice Message</label>
                         <Input 
                           value={config.announcementText}
                           onChange={(e) => setConfig({ ...config, announcementText: e.target.value })}
@@ -707,7 +709,7 @@ export default function StorefrontBuilderPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-semibold text-zinc-500 uppercase mb-1">Bar Background Color</label>
+                        <label className="block text-xs font-semibold text-zinc-500 uppercase mb-1">Bar Background Color</label>
                         <div className="flex items-center gap-2">
                           <input 
                             type="color" 
@@ -801,7 +803,7 @@ export default function StorefrontBuilderPage() {
                               placeholder="Badge Title"
                             />
                             {config.badges.length > 1 && (
-                              <button
+                              <button aria-label="Delete"
                                 type="button"
                                 onClick={() => {
                                   const updated = config.badges.filter((_, i) => i !== idx);
@@ -860,7 +862,7 @@ export default function StorefrontBuilderPage() {
                   {config.promoEnabled && (
                     <div className="space-y-2 pt-1">
                       <div>
-                        <label className="block text-[10px] font-semibold text-zinc-500 uppercase mb-1">Promo Campaign Headline</label>
+                        <label className="block text-xs font-semibold text-zinc-500 uppercase mb-1">Promo Campaign Headline</label>
                         <Input 
                           value={config.promoHeadline} 
                           onChange={(e) => setConfig({ ...config, promoHeadline: e.target.value })}
@@ -869,7 +871,7 @@ export default function StorefrontBuilderPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-semibold text-zinc-500 uppercase mb-1">Offer Details</label>
+                        <label className="block text-xs font-semibold text-zinc-500 uppercase mb-1">Offer Details</label>
                         <Input 
                           value={config.promoSubheadline} 
                           onChange={(e) => setConfig({ ...config, promoSubheadline: e.target.value })}
@@ -879,7 +881,7 @@ export default function StorefrontBuilderPage() {
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="block text-[10px] font-semibold text-zinc-500 uppercase mb-1">Coupon Code</label>
+                          <label className="block text-xs font-semibold text-zinc-500 uppercase mb-1">Coupon Code</label>
                           <Input 
                             value={config.promoCode} 
                             onChange={(e) => setConfig({ ...config, promoCode: e.target.value })}
@@ -887,7 +889,7 @@ export default function StorefrontBuilderPage() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-semibold text-zinc-500 uppercase mb-1">Timer (Hours)</label>
+                          <label className="block text-xs font-semibold text-zinc-500 uppercase mb-1">Timer (Hours)</label>
                           <Input 
                             type="number"
                             value={config.promoEndsInHours} 
@@ -940,7 +942,7 @@ export default function StorefrontBuilderPage() {
                               placeholder="Role e.g. Verified Buyer"
                             />
                             {config.testimonials.length > 1 && (
-                              <button
+                              <button aria-label="Delete"
                                 type="button"
                                 onClick={() => {
                                   const updated = config.testimonials.filter((_, i) => i !== idx);
@@ -971,7 +973,7 @@ export default function StorefrontBuilderPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          const updated = [...(config.testimonials || []), { name: 'Customer Name', role: 'Verified Buyer', text: 'Great products and incredible service!', rating: 5 }];
+                          const updated = [...(config.testimonials || []), { name: '', role: 'Customer', text: '', rating: 5 }];
                           setConfig({ ...config, testimonials: updated });
                         }}
                         className="w-full text-xs h-8 border-dashed gap-1 text-zinc-600 hover:text-zinc-900"
@@ -1012,7 +1014,7 @@ export default function StorefrontBuilderPage() {
                               placeholder="Question"
                             />
                             {config.faqs.length > 1 && (
-                              <button
+                              <button aria-label="Delete"
                                 type="button"
                                 onClick={() => {
                                   const updated = config.faqs.filter((_, i) => i !== idx);
@@ -1067,7 +1069,7 @@ export default function StorefrontBuilderPage() {
                       className="rounded border-zinc-600 text-emerald-500 focus:ring-emerald-400"
                     />
                   </div>
-                  <p className="text-[11px] text-zinc-300">
+                  <p className="text-xs text-zinc-300">
                     Enables a floating live AI assistant widget on your store so shoppers can ask questions, get recommendations, and view catalog items in real-time.
                   </p>
                 </div>
@@ -1092,10 +1094,10 @@ export default function StorefrontBuilderPage() {
                     <Input 
                       value={config.whatsappPhone}
                       onChange={(e) => setConfig({ ...config, whatsappPhone: e.target.value })}
-                      placeholder="+60123456789"
+                      placeholder="e.g. +60 12-345 6789"
                       className="text-xs font-mono"
                     />
-                    <p className="text-[10px] text-zinc-400 mt-0.5">Shoppers can click "Buy via WhatsApp" to instantly send order details to your phone.</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">Shoppers can click "Buy via WhatsApp" to instantly send order details to your phone.</p>
                   </div>
 
                   <div>
@@ -1121,6 +1123,64 @@ export default function StorefrontBuilderPage() {
                       className="text-xs"
                     />
                   </div>
+
+                  <div>
+                    <label htmlFor="shippingInfo" className="block text-xs font-semibold text-zinc-700 mb-1">
+                      Delivery &amp; returns info
+                    </label>
+                    <textarea
+                      id="shippingInfo"
+                      value={config.shippingInfo || ''}
+                      onChange={(e) => setConfig({ ...config, shippingInfo: e.target.value.slice(0, 500) })}
+                      placeholder="e.g. Postage RM8 (West Malaysia), RM15 (Sabah/Sarawak). Ships in 1-2 working days. Returns within 7 days if unused."
+                      rows={3}
+                      className="w-full rounded-md border border-zinc-200 px-3 py-2 text-xs"
+                    />
+                    <p className="text-xs text-zinc-500 mt-1">The store assistant quotes this when shoppers ask about delivery.</p>
+                  </div>
+
+                  <fieldset className="rounded-lg border border-zinc-200 p-3 space-y-2">
+                    <legend className="px-1 text-xs font-semibold text-zinc-700">Delivery charges at online checkout</legend>
+                    <label className="flex items-center gap-2 text-xs text-zinc-700">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(config.shipping?.enabled)}
+                        onChange={(e) => setConfig({ ...config, shipping: { ...(config.shipping || {}), enabled: e.target.checked } })}
+                      />
+                      Charge delivery when shoppers pay online
+                    </label>
+                    {config.shipping?.enabled && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {([
+                          ['westFee', 'Peninsular (RM)'],
+                          ['eastFee', 'Sabah / Sarawak (RM)'],
+                          ['freeOver', 'Free delivery over (RM, 0 = off)']
+                        ] as const).map(([key, label]) => (
+                          <div key={key}>
+                            <label htmlFor={`ship-${key}`} className="block text-xs text-zinc-600 mb-0.5">{label}</label>
+                            <Input
+                              id={`ship-${key}`}
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="0.01"
+                              value={config.shipping?.[key] ?? 0}
+                              onChange={(e) => setConfig({ ...config, shipping: { ...(config.shipping || {}), [key]: Math.max(0, parseFloat(e.target.value) || 0) } })}
+                              className="text-xs"
+                            />
+                          </div>
+                        ))}
+                        <label className="flex items-center gap-2 text-xs text-zinc-700 self-end pb-2">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(config.shipping?.pickup)}
+                            onChange={(e) => setConfig({ ...config, shipping: { ...(config.shipping || {}), pickup: e.target.checked } })}
+                          />
+                          Allow self pickup
+                        </label>
+                      </div>
+                    )}
+                  </fieldset>
                 </div>
               </div>
             )}
@@ -1231,7 +1291,7 @@ export default function StorefrontBuilderPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                       {NICHE_PRESETS[selectedNicheId]?.name || 'E-Commerce'}
                     </span>
                   </div>
@@ -1267,7 +1327,7 @@ export default function StorefrontBuilderPage() {
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                         <div>
                           <h4 className="text-xs font-bold text-zinc-900">{badge.title}</h4>
-                          <p className="text-[10px] text-zinc-500">{badge.desc}</p>
+                          <p className="text-xs text-zinc-500">{badge.desc}</p>
                         </div>
                       </div>
                     ))}
@@ -1279,7 +1339,7 @@ export default function StorefrontBuilderPage() {
                   <section className="mx-5 my-6 p-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-white shadow-md">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div>
-                        <span className="text-[9px] font-mono font-bold uppercase tracking-widest bg-black/20 px-2 py-0.5 rounded">
+                        <span className="text-xs font-mono font-bold uppercase tracking-widest bg-black/20 px-2 py-0.5 rounded">
                           Limited Offer
                         </span>
                         <h3 className="text-base font-extrabold mt-1">{config.promoHeadline}</h3>
@@ -1287,7 +1347,7 @@ export default function StorefrontBuilderPage() {
                       </div>
 
                       <div className="bg-white/20 backdrop-blur-xs p-2.5 rounded-xl text-center shrink-0 border border-white/20">
-                        <p className="text-[9px] font-bold uppercase">Use Code</p>
+                        <p className="text-xs font-bold uppercase">Use Code</p>
                         <p className="text-sm font-mono font-extrabold tracking-wider">{config.promoCode}</p>
                       </div>
                     </div>
@@ -1320,7 +1380,7 @@ export default function StorefrontBuilderPage() {
                           <Button 
                             size="sm" 
                             style={{ backgroundColor: config.primaryColor, color: '#fff' }}
-                            className="w-full text-[10px] h-7 mt-3 font-bold"
+                            className="w-full text-xs h-7 mt-3 font-bold"
                           >
                             Buy Now
                           </Button>
@@ -1331,7 +1391,7 @@ export default function StorefrontBuilderPage() {
                     <div className="text-center py-10 px-4 rounded-xl border border-dashed border-zinc-300">
                       <Store className="w-8 h-8 text-zinc-400 mx-auto mb-2" />
                       <p className="text-xs font-bold">No Products Uploaded Yet</p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">Add items in your dashboard to see them rendered live.</p>
+                      <p className="text-xs text-zinc-500 mt-0.5">Add items in your dashboard to see them rendered live.</p>
                     </div>
                   )}
                 </section>
@@ -1353,7 +1413,7 @@ export default function StorefrontBuilderPage() {
                               ))}
                             </div>
                           </div>
-                          <p className="text-[11px] text-zinc-600 italic">"{t.text}"</p>
+                          <p className="text-xs text-zinc-600 italic">"{t.text}"</p>
                         </div>
                       ))}
                     </div>
@@ -1370,7 +1430,7 @@ export default function StorefrontBuilderPage() {
                           <p className="font-bold text-zinc-900 flex items-center justify-between">
                             {f.question}
                           </p>
-                          <p className="text-[11px] text-zinc-600 leading-relaxed pt-1 border-t border-zinc-200/50">
+                          <p className="text-xs text-zinc-600 leading-relaxed pt-1 border-t border-zinc-200/50">
                             {f.answer}
                           </p>
                         </div>
@@ -1385,10 +1445,10 @@ export default function StorefrontBuilderPage() {
                 }`}>
                   <div className="text-xs space-y-1">
                     <p className="font-bold text-zinc-900">{business?.name}</p>
-                    <p className="text-[11px]">{config.address}</p>
-                    <p className="text-[11px] text-emerald-600 font-semibold">{config.businessHours}</p>
+                    <p className="text-xs">{config.address}</p>
+                    <p className="text-xs text-emerald-600 font-semibold">{config.businessHours}</p>
                   </div>
-                  <p className="text-[10px] text-zinc-400">© {new Date().getFullYear()} All rights reserved • Powered by NEX</p>
+                  <p className="text-xs text-zinc-400">© {new Date().getFullYear()} All rights reserved • Powered by NEX</p>
                 </footer>
 
               </div>

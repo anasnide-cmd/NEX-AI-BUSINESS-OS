@@ -98,7 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {t.description && <p className="text-xs text-zinc-500 mt-1 leading-normal">{t.description}</p>}
             </div>
 
-            <button
+            <button aria-label="Close"
               onClick={() => removeToast(t.id)}
               className="text-zinc-400 hover:text-zinc-600 shrink-0 p-1"
             >
