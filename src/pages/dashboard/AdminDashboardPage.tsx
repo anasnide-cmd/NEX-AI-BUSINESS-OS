@@ -97,7 +97,7 @@ export default function AdminDashboardPage() {
   // Function to calculate live active viewers for a specific business ID
   const getLiveViewersForBusiness = (bizId: string) => {
     const now = Date.now();
-    return allVisitors.filter((v: any) => v.businessId === bizId && v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 12000));
+    return allVisitors.filter((v: any) => v.businessId === bizId && v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 75000));
   };
 
   // Function to inspect client business analytics

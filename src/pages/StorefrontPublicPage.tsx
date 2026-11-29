@@ -83,7 +83,8 @@ export default function StorefrontPublicPage() {
     };
 
     pingPresence();
-    const interval = setInterval(pingPresence, 3000);
+    // Every 30 seconds is enough for a "live visitors" count and keeps Firestore costs down.
+    const interval = setInterval(pingPresence, 30000);
 
     const handleBeforeUnload = () => {
       try {

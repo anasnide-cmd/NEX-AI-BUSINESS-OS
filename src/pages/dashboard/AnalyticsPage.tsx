@@ -68,7 +68,7 @@ export default function AnalyticsPage() {
     const filterActive = () => {
       const now = Date.now();
       // Active if pinged within last 12 seconds
-      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 12000));
+      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 75000));
       setActiveVisitors(active);
       setSecondTicker(prev => (prev + 1) % 60);
     };

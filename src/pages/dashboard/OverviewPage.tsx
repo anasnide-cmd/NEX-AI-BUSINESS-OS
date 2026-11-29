@@ -48,7 +48,7 @@ export default function OverviewPage() {
     const calculateActive = () => {
       const now = Date.now();
       // Active if pinged within last 12 seconds
-      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 12000));
+      const active = rawVisitors.filter((v: any) => v.lastSeenTimestamp && (now - v.lastSeenTimestamp <= 75000));
       setLiveViewersCount(active.length);
       setLastSecondUpdate(prev => (prev + 1) % 60);
     };
