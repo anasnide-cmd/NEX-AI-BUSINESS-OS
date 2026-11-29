@@ -959,6 +959,7 @@ export default function StorefrontPublicPage() {
                   product={{ id: selectedProduct.id, name: selectedProduct.name, price: Number(selectedProduct.price) || 0, stock: typeof selectedProduct.stock === 'number' ? selectedProduct.stock : undefined }}
                   clientId={checkoutConfig.clientId}
                   whatsappLink={formatWhatsAppLink(selectedProduct.name, selectedProduct.price)}
+                  shipping={config.shipping}
                 />
               ) : (
                 /* ONE-TIME ORDER VIA WHATSAPP */

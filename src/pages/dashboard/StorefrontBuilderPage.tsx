@@ -148,6 +148,7 @@ export default function StorefrontBuilderPage() {
         businessHours: storedConfig.businessHours || '',
         address: storedConfig.address || '',
         shippingInfo: storedConfig.shippingInfo || '',
+        shipping: storedConfig.shipping || { enabled: false, westFee: 8, eastFee: 15, freeOver: 0, pickup: false },
         whatsappPhone: storeWhatsAppDigits(storedConfig.whatsappPhone) ? storedConfig.whatsappPhone : '',
         aiWidgetEnabled: storedConfig.aiWidgetEnabled ?? true
       });
@@ -184,6 +185,8 @@ export default function StorefrontBuilderPage() {
       ...preset,
       // Retain business custom address/phone if present
       whatsappPhone: config.whatsappPhone,
+      shippingInfo: config.shippingInfo,
+      shipping: config.shipping,
       address: config.address || preset.address,
     });
 
@@ -237,8 +240,6 @@ export default function StorefrontBuilderPage() {
         }
       });
       
-      // Simulate build & static deployment delay
-      await new Promise(resolve => setTimeout(resolve, 2000));
       
       const mockUrl = `${window.location.origin}/store/${business.id}`;
       setDeployedUrl(mockUrl);
@@ -1137,6 +1138,49 @@ export default function StorefrontBuilderPage() {
                     />
                     <p className="text-[12px] text-zinc-500 mt-1">The store assistant quotes this when shoppers ask about delivery.</p>
                   </div>
+
+                  <fieldset className="rounded-lg border border-zinc-200 p-3 space-y-2">
+                    <legend className="px-1 text-xs font-semibold text-zinc-700">Delivery charges at online checkout</legend>
+                    <label className="flex items-center gap-2 text-xs text-zinc-700">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(config.shipping?.enabled)}
+                        onChange={(e) => setConfig({ ...config, shipping: { ...(config.shipping || {}), enabled: e.target.checked } })}
+                      />
+                      Charge delivery when shoppers pay online
+                    </label>
+                    {config.shipping?.enabled && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {([
+                          ['westFee', 'Peninsular (RM)'],
+                          ['eastFee', 'Sabah / Sarawak (RM)'],
+                          ['freeOver', 'Free delivery over (RM, 0 = off)']
+                        ] as const).map(([key, label]) => (
+                          <div key={key}>
+                            <label htmlFor={`ship-${key}`} className="block text-[12px] text-zinc-600 mb-0.5">{label}</label>
+                            <Input
+                              id={`ship-${key}`}
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="0.01"
+                              value={config.shipping?.[key] ?? 0}
+                              onChange={(e) => setConfig({ ...config, shipping: { ...(config.shipping || {}), [key]: Math.max(0, parseFloat(e.target.value) || 0) } })}
+                              className="text-xs"
+                            />
+                          </div>
+                        ))}
+                        <label className="flex items-center gap-2 text-xs text-zinc-700 self-end pb-2">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(config.shipping?.pickup)}
+                            onChange={(e) => setConfig({ ...config, shipping: { ...(config.shipping || {}), pickup: e.target.checked } })}
+                          />
+                          Allow self pickup
+                        </label>
+                      </div>
+                    )}
+                  </fieldset>
                 </div>
               </div>
             )}

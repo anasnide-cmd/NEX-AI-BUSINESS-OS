@@ -41,13 +41,17 @@ export async function finalizeStorefrontOrder(
       updatedAt: FieldValue.serverTimestamp()
     });
 
+    let stockShort = false;
     productSnaps.forEach((snap, i) => {
       if (!snap.exists) return;
       const stock = snap.data()?.stock;
       if (typeof stock === 'number') {
+        if (stock < lineItems[i].quantity) stockShort = true;
         tx.update(productRefs[i], { stock: Math.max(0, stock - lineItems[i].quantity) });
       }
     });
+    // Paid, but another order took the last units first. Flag it so the seller contacts the buyer.
+    if (stockShort) tx.update(orderRef, { stockWarning: true });
     return 'paid' as const;
   });
 

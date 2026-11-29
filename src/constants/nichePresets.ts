@@ -32,6 +32,7 @@ export interface NichePreset {
   address: string;
   whatsappPhone: string;
   shippingInfo?: string;
+  shipping?: import('@/lib/shipping').ShippingSettings;
   aiWidgetEnabled: boolean;
 }
 
