@@ -3,32 +3,45 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import LandingPage from '@/pages/LandingPage';
-import LoginPage from '@/pages/auth/LoginPage';
-import RegisterPage from '@/pages/auth/RegisterPage';
-import DashboardLayout from '@/pages/dashboard/DashboardLayout';
-import OverviewPage from '@/pages/dashboard/OverviewPage';
-import OnboardingPage from '@/pages/dashboard/OnboardingPage';
-import ProductsPage from '@/pages/dashboard/ProductsPage';
-import CustomersPage from '@/pages/dashboard/CustomersPage';
-import OrdersPage from '@/pages/dashboard/OrdersPage';
-import AiWorkforcePage from '@/pages/dashboard/AiWorkforcePage';
-import AiChatPage from '@/pages/dashboard/AiChatPage';
-import KnowledgeBasePage from '@/pages/dashboard/KnowledgeBasePage';
-import AnalyticsPage from '@/pages/dashboard/AnalyticsPage';
-import AutomationsPage from '@/pages/dashboard/AutomationsPage';
-import SettingsPage from '@/pages/dashboard/SettingsPage';
-import StorefrontBuilderPage from '@/pages/dashboard/StorefrontBuilderPage';
-import PayoutsPage from '@/pages/dashboard/PayoutsPage';
-import SubscriptionsPage from '@/pages/dashboard/SubscriptionsPage';
-import AdminDashboardPage from '@/pages/dashboard/AdminDashboardPage';
-import StorefrontPublicPage from '@/pages/StorefrontPublicPage';
-import FounderFundPage from '@/pages/FounderFundPage';
+
+// Each page loads only when it's opened, so a shopper opening a store link doesn't download
+// the whole merchant dashboard.
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
+const DashboardLayout = lazy(() => import('@/pages/dashboard/DashboardLayout'));
+const OverviewPage = lazy(() => import('@/pages/dashboard/OverviewPage'));
+const OnboardingPage = lazy(() => import('@/pages/dashboard/OnboardingPage'));
+const ProductsPage = lazy(() => import('@/pages/dashboard/ProductsPage'));
+const CustomersPage = lazy(() => import('@/pages/dashboard/CustomersPage'));
+const OrdersPage = lazy(() => import('@/pages/dashboard/OrdersPage'));
+const AiWorkforcePage = lazy(() => import('@/pages/dashboard/AiWorkforcePage'));
+const AiChatPage = lazy(() => import('@/pages/dashboard/AiChatPage'));
+const KnowledgeBasePage = lazy(() => import('@/pages/dashboard/KnowledgeBasePage'));
+const AnalyticsPage = lazy(() => import('@/pages/dashboard/AnalyticsPage'));
+const AutomationsPage = lazy(() => import('@/pages/dashboard/AutomationsPage'));
+const SettingsPage = lazy(() => import('@/pages/dashboard/SettingsPage'));
+const StorefrontBuilderPage = lazy(() => import('@/pages/dashboard/StorefrontBuilderPage'));
+const PayoutsPage = lazy(() => import('@/pages/dashboard/PayoutsPage'));
+const SubscriptionsPage = lazy(() => import('@/pages/dashboard/SubscriptionsPage'));
+const AdminDashboardPage = lazy(() => import('@/pages/dashboard/AdminDashboardPage'));
+const StorefrontPublicPage = lazy(() => import('@/pages/StorefrontPublicPage'));
+const FounderFundPage = lazy(() => import('@/pages/FounderFundPage'));
+
+function PageLoading() {
+  return (
+    <div className="min-h-screen flex items-center justify-center" role="status" aria-live="polite">
+      <div className="w-8 h-8 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin" />
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -36,6 +49,7 @@ export default function App() {
       <AuthProvider>
         <ToastProvider>
           <Router>
+            <Suspense fallback={<PageLoading />}>
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -68,6 +82,7 @@ export default function App() {
               
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </Router>
         </ToastProvider>
       </AuthProvider>

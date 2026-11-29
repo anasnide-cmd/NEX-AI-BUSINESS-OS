@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -350,7 +350,10 @@ export default function DashboardLayout() {
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
           <div className="max-w-6xl mx-auto">
-            <Outlet />
+            {/* Keeps the sidebar on screen while the next dashboard page loads. */}
+            <Suspense fallback={<div className="py-24 flex justify-center" role="status" aria-live="polite"><div className="w-6 h-6 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin" /><span className="sr-only">Loading…</span></div>}>
+              <Outlet />
+            </Suspense>
           </div>
         </div>
       </main>
