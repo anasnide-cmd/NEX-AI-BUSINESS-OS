@@ -1,4 +1,5 @@
-import { db, logPlatformEvent } from './firestore';
+import { db } from './firestore';
+import { authFetch } from '@/lib/api';
 import { 
   collection, 
   doc, 
@@ -14,106 +15,10 @@ import {
   serverTimestamp 
 } from 'firebase/firestore';
 
-export interface SubscriptionPlan {
-  id: 'starter' | 'growth' | 'enterprise';
-  name: string;
-  tagline: string;
-  monthlyPrice: number;
-  yearlyPrice: number; // 20% discount
-  currency: string;
-  popular?: boolean;
-  features: string[];
-  paypalPlanIdMonthly: string;
-  paypalPlanIdYearly: string;
-  limits: {
-    agents: number | 'Unlimited';
-    products: number | 'Unlimited';
-    monthlyOrders: number | 'Unlimited';
-    customDomain: boolean;
-    priorityPayouts: boolean;
-  };
-}
-
-export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
-  {
-    id: 'starter',
-    name: 'Starter Plan',
-    tagline: 'Ideal for solo entrepreneurs and launching boutique storefronts.',
-    monthlyPrice: 39,
-    yearlyPrice: 375, // ~20% off
-    currency: 'MYR',
-    features: [
-      '1 Autonomous Sales AI Agent',
-      '1 Storefront with Standard Theme',
-      'Up to 500 orders / month',
-      'Standard Payout Processing',
-      'Community & Docs Support',
-      'NEX Core Guardrails & DLP'
-    ],
-    paypalPlanIdMonthly: 'P-STARTER-MYR-M',
-    paypalPlanIdYearly: 'P-STARTER-MYR-Y',
-    limits: {
-      agents: 1,
-      products: 50,
-      monthlyOrders: 500,
-      customDomain: false,
-      priorityPayouts: false,
-    }
-  },
-  {
-    id: 'growth',
-    name: 'Growth Pro',
-    tagline: 'For expanding businesses requiring full workforce automation & high velocity.',
-    monthlyPrice: 99,
-    yearlyPrice: 950, // ~20% off
-    currency: 'MYR',
-    popular: true,
-    features: [
-      '4 Autonomous AI Agents (Sales, Support, Marketing, Analyst)',
-      'Unlimited Products & Categories',
-      'Unlimited Orders & Customer Profiles',
-      'Custom Domain Support',
-      'Automated Customer Subscriptions & Recurring Orders',
-      'Priority PayPal & DuitNow Payout Acceleration',
-      'Real-Time Security Auditing & PII Masking'
-    ],
-    paypalPlanIdMonthly: 'P-GROWTH-MYR-M',
-    paypalPlanIdYearly: 'P-GROWTH-MYR-Y',
-    limits: {
-      agents: 4,
-      products: 'Unlimited',
-      monthlyOrders: 'Unlimited',
-      customDomain: true,
-      priorityPayouts: true,
-    }
-  },
-  {
-    id: 'enterprise',
-    name: 'Enterprise Scale',
-    tagline: 'Bespoke infrastructure, dedicated AI fine-tuning, and priority founder SLA.',
-    monthlyPrice: 299,
-    yearlyPrice: 2870, // ~20% off
-    currency: 'MYR',
-    features: [
-      'Unlimited Autonomous Agents & Custom Prompts',
-      'Multi-Storefront Management Under 1 Account',
-      'Custom Fine-Tuned LLM Models',
-      'Dedicated Founder & VIP Technical Support',
-      '99.9% Ingress & Order Uptime SLA',
-      'Automated Multi-Currency Accounting & Tax Summaries',
-      'Custom Webhook Integrations & API Access'
-    ],
-    paypalPlanIdMonthly: 'P-ENTERPRISE-MYR-M',
-    paypalPlanIdYearly: 'P-ENTERPRISE-MYR-Y',
-    limits: {
-      agents: 'Unlimited',
-      products: 'Unlimited',
-      monthlyOrders: 'Unlimited',
-      customDomain: true,
-      priorityPayouts: true,
-    }
-  }
-];
+import { SUBSCRIPTION_PLANS } from '@/constants/plans';
+import type { SubscriptionPlan } from '@/constants/plans';
+export { SUBSCRIPTION_PLANS };
+export type { SubscriptionPlan };
 
 export interface MerchantSubscription {
   id: string;
@@ -318,172 +223,73 @@ export async function fetchMerchantSubscription(businessId: string, userId: stri
 }
 
 /**
- * Activate or update a subscription with PayPal approval details
+ * Activate a plan after PayPal approval. The server checks the subscription with PayPal and
+ * writes the plan; the browser is not allowed to.
  */
 export async function activatePayPalSubscription(
   businessId: string,
-  userId: string,
+  _userId: string,
   details: {
     planId: 'starter' | 'growth' | 'enterprise';
     billingCycle: 'monthly' | 'yearly';
     paypalSubscriptionId: string;
-    paypalPayerEmail?: string;
-    paypalPayerId?: string;
-    amount?: number;
-    currency?: string;
   }
 ): Promise<MerchantSubscription> {
-  const plan = SUBSCRIPTION_PLANS.find(p => p.id === details.planId) || SUBSCRIPTION_PLANS[0];
-  const amount = details.amount ?? (details.billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice);
-  const currency = details.currency || plan.currency;
-  const paypalPlanId = details.billingCycle === 'yearly' ? plan.paypalPlanIdYearly : plan.paypalPlanIdMonthly;
-  const now = new Date().toISOString();
-  const nextDate = getFutureDate(details.billingCycle === 'yearly' ? 365 : 30);
-
-  const updatedSub: MerchantSubscription = {
-    id: `sub_${businessId}`,
-    businessId,
-    userId,
-    planId: plan.id,
-    planName: plan.name,
-    billingCycle: details.billingCycle,
-    amount,
-    currency,
-    status: 'active',
-    paypalSubscriptionId: details.paypalSubscriptionId,
-    paypalPlanId,
-    paypalPayerEmail: details.paypalPayerEmail || '',
-    paypalPayerId: details.paypalPayerId || '',
-    startDate: now,
-    nextBillingDate: nextDate,
-    lastPaymentDate: now,
-    autoRenew: true,
-    createdAt: now,
-    updatedAt: now
-  };
-
-  try {
-    // Update business doc
-    const bizRef = doc(db, 'businesses', businessId);
-    await updateDoc(bizRef, {
-      subscription: updatedSub,
-      updatedAt: serverTimestamp()
-    });
-
-    // Write to standalone subscriptions collection
-    await setDoc(doc(db, 'subscriptions', `sub_${businessId}`), {
-      ...updatedSub,
-      updatedAt: serverTimestamp()
-    });
-
-    // Record invoice
-    await addDoc(collection(db, 'subscriptions', `sub_${businessId}`, 'invoices'), {
-      invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
-      planName: plan.name,
-      amount,
-      currency,
+  const res = await authFetch('/api/paypal/activate-subscription', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      businessId,
+      planId: details.planId,
       billingCycle: details.billingCycle,
-      paypalTransactionId: details.paypalSubscriptionId + '-TX01',
-      paypalSubscriptionId: details.paypalSubscriptionId,
-      payerEmail: details.paypalPayerEmail || '',
-      status: 'paid',
-      date: now,
-      periodStart: now,
-      periodEnd: nextDate
-    });
-
-    // Log platform event
-    await logPlatformEvent(
-      'Subscription Update',
-      `Merchant upgraded to ${plan.name} (${details.billingCycle}) via PayPal (${details.paypalSubscriptionId})`,
-      userId,
-      {
-        businessId,
-        planId: plan.id,
-        paypalSubscriptionId: details.paypalSubscriptionId,
-        amount,
-        currency
-      }
-    );
-  } catch (err) {
-    console.warn("Could not persist subscription to Firestore, keeping local state:", err);
+      subscriptionId: details.paypalSubscriptionId
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Could not activate the plan.');
   }
-
-  return updatedSub;
+  return data.subscription as MerchantSubscription;
 }
 
 /**
- * Cancel a PayPal Subscription
+ * Cancel a PayPal subscription. The server cancels it at PayPal and records it.
  */
 export async function cancelPayPalSubscription(
   businessId: string,
-  userId: string,
   subscriptionId: string,
   reason: string = 'User requested cancellation'
 ): Promise<void> {
-  const now = new Date().toISOString();
-
-  try {
-    const bizRef = doc(db, 'businesses', businessId);
-    await updateDoc(bizRef, {
-      'subscription.status': 'cancelled',
-      'subscription.autoRenew': false,
-      'subscription.cancelledAt': now,
-      'subscription.cancellationReason': reason,
-      'subscription.updatedAt': now
-    });
-
-    await updateDoc(doc(db, 'subscriptions', `sub_${businessId}`), {
-      status: 'cancelled',
-      autoRenew: false,
-      cancelledAt: now,
-      cancellationReason: reason,
-      updatedAt: serverTimestamp()
-    });
-
-    await logPlatformEvent(
-      'Subscription Update',
-      `Merchant cancelled PayPal subscription (${subscriptionId}): ${reason}`,
-      userId,
-      { businessId, subscriptionId, reason }
-    );
-  } catch (err) {
-    console.warn("Error updating cancelled status in Firestore:", err);
+  const res = await authFetch('/api/paypal/cancel-subscription', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ businessId, subscriptionId, reason })
+  });
+  const data = await res.json().catch(() => ({}));
+  // Don't report success unless the server confirmed it, or the merchant keeps being billed.
+  if (!res.ok || data?.success === false) {
+    throw new Error(data?.error || 'PayPal did not confirm the cancellation');
   }
 }
 
 /**
- * Toggle autoRenew (Pause / Resume)
+ * Toggle autoRenew (Pause / Resume). The server pauses or resumes billing at PayPal.
  */
 export async function toggleSubscriptionAutoRenew(
   businessId: string,
-  userId: string,
+  _userId: string,
   currentAutoRenew: boolean
 ): Promise<boolean> {
-  const newStatus = !currentAutoRenew;
-  try {
-    const bizRef = doc(db, 'businesses', businessId);
-    await updateDoc(bizRef, {
-      'subscription.autoRenew': newStatus,
-      'subscription.updatedAt': new Date().toISOString()
-    });
-
-    await updateDoc(doc(db, 'subscriptions', `sub_${businessId}`), {
-      autoRenew: newStatus,
-      updatedAt: serverTimestamp()
-    });
-
-    await logPlatformEvent(
-      'Subscription Update',
-      `Merchant ${newStatus ? 'resumed' : 'paused'} auto-renew for PayPal subscription`,
-      userId,
-      { businessId, autoRenew: newStatus }
-    );
-  } catch (err) {
-    console.warn("Error toggling auto renew:", err);
+  const res = await authFetch('/api/paypal/auto-renew', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ businessId, autoRenew: !currentAutoRenew })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || 'Could not change auto-renew.');
   }
-
-  return newStatus;
+  return data.autoRenew;
 }
 
 /**

@@ -11,6 +11,10 @@ interface PayPalSubscriptionButtonProps {
   currency?: string;
   billingCycle: 'monthly' | 'yearly';
   clientId?: string;
+  // Sent to PayPal as custom_id so the server can check the subscription belongs to this business.
+  customId?: string;
+  // Only in demo mode (no real PayPal keys) is the instant sandbox button shown.
+  demoMode?: boolean;
   onSuccess: (subscriptionId: string, payerData?: any) => void;
   onError?: (err: any) => void;
   onCancel?: () => void;
@@ -24,6 +28,8 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
   currency = 'MYR',
   billingCycle,
   clientId = 'sb',
+  customId,
+  demoMode = true,
   onSuccess,
   onError,
   onCancel
@@ -58,12 +64,18 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
               },
               createSubscription: (_data: any, actions: any) => {
                 return actions.subscription.create({
-                  plan_id: payPalPlanId || 'P-GROWTH-MYR-M'
+                  plan_id: payPalPlanId || 'P-GROWTH-MYR-M',
+                  ...(customId ? { custom_id: customId } : {})
                 });
               },
               onApprove: (data: any) => {
                 console.log('PayPal subscription approved:', data);
-                onSuccess(data.subscriptionID || `I-PP-${Date.now()}`, {
+                if (!data.subscriptionID) {
+                  setSdkError('PayPal did not return a subscription. Please try again.');
+                  onError?.(new Error('Missing subscription id'));
+                  return;
+                }
+                onSuccess(data.subscriptionID, {
                   payerEmail: data.payer?.email_address || 'buyer@sandbox.paypal.com',
                   payerId: data.payer?.payer_id || 'PAYER-SANDBOX'
                 });
@@ -74,7 +86,7 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
               },
               onError: (err: any) => {
                 console.warn('PayPal button render or execution notice:', err);
-                setSdkError('PayPal checkout notice: Sandbox simulation is available.');
+                setSdkError(demoMode ? 'PayPal checkout notice: Sandbox simulation is available.' : 'PayPal checkout could not be completed. Please try again.');
                 onError?.(err);
               }
             }).render(containerRef.current);
@@ -102,7 +114,7 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
         containerRef.current.innerHTML = '';
       }
     };
-  }, [payPalPlanId, clientId, currency, billingCycle, planId]);
+  }, [payPalPlanId, clientId, currency, billingCycle, planId, customId]);
 
   const handleSimulatedApproval = () => {
     setSimulating(true);
@@ -132,7 +144,14 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
         className={sdkLoading ? 'hidden' : 'w-full'}
       />
 
-      {/* Instant Sandbox Activation Fallback / Fast-Track */}
+      {sdkError && !demoMode && (
+        <p className="text-xs text-center text-red-600 flex items-center justify-center gap-1">
+          <AlertCircle className="w-3.5 h-3.5" /> {sdkError}
+        </p>
+      )}
+
+      {/* Instant Sandbox Activation Fallback / Fast-Track (demo mode only) */}
+      {demoMode && (
       <div className="pt-2 border-t border-dashed border-zinc-200 dark:border-zinc-800">
         <Button
           type="button"
@@ -157,6 +176,7 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
           Supports real PayPal Subscriptions API with instant sandbox validation.
         </p>
       </div>
+      )}
     </div>
   );
 };
