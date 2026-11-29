@@ -82,7 +82,8 @@ export function withMeta(html: string, meta: { title: string; description: strin
     .replace(/<title>[\s\S]*?<\/title>\s*/i, '')
     .replace(/<meta\s+(name="description"|property="og:[^"]+"|name="twitter:[^"]+")[^>]*>\s*/gi, '')
     .replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '')
-    .replace(/<head>/i, `<head>\n    ${tags}`);
+    // After the charset and viewport tags, which browsers expect first.
+    .replace(/(<meta\s+name="viewport"[^>]*>)/i, `$1\n    ${tags}`);
 }
 
 export function registerSeoRoutes(app: express.Express, distPath: string) {
