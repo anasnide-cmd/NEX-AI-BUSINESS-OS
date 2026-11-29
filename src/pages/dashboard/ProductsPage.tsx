@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { runAutomationsFor } from '@/services/automations';
 
 export default function ProductsPage() {
   const { user, business } = useAuth();
@@ -48,7 +49,7 @@ export default function ProductsPage() {
     if (!business?.id || !user) return;
     setSubmitting(true);
     try {
-      await addDoc(collection(db, 'products'), {
+      const productRef = await addDoc(collection(db, 'products'), {
         businessId: business.id,
         userId: user.uid,
         name: formData.name,
@@ -57,6 +58,13 @@ export default function ProductsPage() {
         stock: parseInt(formData.stock) || 0,
         status: formData.status,
         createdAt: serverTimestamp()
+      });
+      // Runs in the background; automation errors never block saving the product.
+      runAutomationsFor('low_stock', {
+        businessId: business.id,
+        userId: user.uid,
+        storeName: business.name,
+        product: { id: productRef.id, name: formData.name, stock: parseInt(formData.stock) || 0 }
       });
       setIsAdding(false);
       setFormData({ name: '', sku: '', price: '', stock: '', status: 'Active' });

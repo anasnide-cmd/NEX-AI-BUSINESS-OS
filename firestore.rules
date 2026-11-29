@@ -58,6 +58,25 @@ service cloud.firestore {
       allow update: if isOwner(resource.data.userId) || isAdmin();
     }
     
+    // Knowledge Base documents and automations belong to one merchant.
+    match /knowledge_documents/{docId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId) && request.resource.data.businessId is string;
+      allow update: if (isOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId) || isAdmin();
+    }
+
+    match /automations/{automationId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId) && request.resource.data.businessId is string;
+      allow update: if (isOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId) || isAdmin();
+    }
+
+    match /automation_runs/{runId} {
+      allow read, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isAdmin();
+    }
+
     match /dlp_audit_logs/{logId} {
       allow read, delete: if isOwner(resource.data.userId) || isAdmin();
       allow create: if isOwner(request.resource.data.userId);
