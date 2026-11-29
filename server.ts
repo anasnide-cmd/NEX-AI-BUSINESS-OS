@@ -39,6 +39,21 @@ function getGenAI(): GoogleGenAI | null {
   return aiInstance;
 }
 
+// Turns the merchant's Knowledge Base documents into a prompt section, capped in size.
+function buildKnowledgeSection(knowledge: unknown): string {
+  if (!Array.isArray(knowledge) || knowledge.length === 0) return '';
+  let budget = 30000;
+  const parts: string[] = [];
+  for (const item of knowledge.slice(0, 50)) {
+    if (budget <= 0) break;
+    const title = String((item as any)?.title || 'Untitled').slice(0, 200);
+    const content = String((item as any)?.content || '').slice(0, budget);
+    budget -= content.length;
+    parts.push(`### ${title}\n${content}`);
+  }
+  return `Business Knowledge Base (use this as the source of truth for policies, products and FAQs; if it doesn't cover a question, say so rather than guessing):\n\n${parts.join('\n\n')}`;
+}
+
 // Intelligent fallback heuristic engine for when API key is unset or quota depleted
 function generateFallbackAgentResponse(agentId: string, agentName: string, prompt: string, context?: any): string {
   const bizName = context?.businessName || 'Your Store';
@@ -162,6 +177,8 @@ async function startServer() {
   // Body parsing middleware
   // Keep the raw request body too: PayPal webhook signatures are checked against it.
   app.use(express.json({
+    // Knowledge Base text is sent along with AI requests, so allow more than the 100 KB default.
+    limit: '1mb',
     verify: (req: any, _res, buf) => {
       req.rawBody = buf.toString('utf8');
     }
@@ -192,6 +209,7 @@ async function startServer() {
           `Tone: ${tone || 'professional, helpful, concise, and conversion-oriented'}.`,
           `Business Context: ${context?.businessDescription || ''}`,
           `Available Products: ${JSON.stringify(context?.products || [])}`,
+          buildKnowledgeSection(context?.knowledge),
           'Format responses with clear Markdown headings, bullet points, and actionable items.'
         ].join('\n\n');
 
@@ -230,7 +248,8 @@ async function startServer() {
   // POST /api/ai/sync-workforce
   app.post('/api/ai/sync-workforce', requireAuth, async (req, res) => {
     const startTime = Date.now();
-    const { businessName = 'Your Business', businessDescription = '', products = [] } = req.body;
+    const { businessName = 'Your Business', businessDescription = '', products = [], knowledge = [] } = req.body;
+    const knowledgeSection = buildKnowledgeSection(knowledge);
 
     const agents = [
       { id: 'sales', name: 'Sales Agent', task: 'Audit storefront product merchandising and recommend 3 immediate revenue-driving conversion actions.' },
@@ -253,7 +272,11 @@ async function startServer() {
             model: 'gemini-2.5-flash',
             contents: agent.task,
             config: {
-              systemInstruction: `You are the ${agent.name} for ${businessName}. Provide a crisp, structured operational briefing with 2-3 key findings and immediate action items. Keep under 250 words.`,
+              systemInstruction: [
+                `You are the ${agent.name} for ${businessName}. Provide a crisp, structured operational briefing with 2-3 key findings and immediate action items. Keep under 250 words.`,
+                businessDescription ? `Business Context: ${businessDescription}` : '',
+                knowledgeSection
+              ].filter(Boolean).join('\n\n'),
               temperature: 0.6
             }
           });
@@ -304,7 +327,11 @@ async function startServer() {
           model: 'gemini-2.5-flash',
           contents: message,
           config: {
-            systemInstruction: `You are NEX AI Workspace Orchestrator for ${context?.businessName || 'the merchant'}. Assist with sales, inventory, storefront optimization, marketing campaigns, and customer support with clarity, precision, and actionable guidance.`,
+            systemInstruction: [
+              `You are NEX AI Workspace Orchestrator for ${context?.businessName || 'the merchant'}. Assist with sales, inventory, storefront optimization, marketing campaigns, and customer support with clarity, precision, and actionable guidance.`,
+              context?.businessDescription ? `Business Context: ${context.businessDescription}` : '',
+              buildKnowledgeSection(context?.knowledge)
+            ].filter(Boolean).join('\n\n'),
             temperature: 0.7
           }
         });

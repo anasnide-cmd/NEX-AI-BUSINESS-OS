@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { scanAndSanitizeText, logDlpAuditEvent, DEFAULT_DLP_CONFIG } from '@/lib/dlp';
 import { authFetch } from '@/lib/api';
+import { loadKnowledgeForAi } from '@/services/knowledge';
 
 interface Message {
   id: string;
@@ -74,6 +75,7 @@ export default function AiChatPage() {
     setIsLoading(true);
 
     try {
+      const knowledge = await loadKnowledgeForAi(business?.id, user?.uid);
       const response = await authFetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -82,6 +84,7 @@ export default function AiChatPage() {
           context: {
             businessName: business?.name || 'Your Store',
             businessDescription: business?.description || '',
+            knowledge,
           }
         })
       });
