@@ -27,6 +27,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { limitsFor } from '@/constants/planLimits';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -170,6 +171,13 @@ const DEFAULT_AGENTS: AgentDefinition[] = [
 export default function AiWorkforcePage() {
   const { user, business } = useAuth();
   const { toastSuccess, toastError, toastWarning } = useToast();
+  // The plan sets how many agents can run. Agents are allowed in list order.
+  const planLimits = limitsFor(business?.subscription);
+  const agentAllowed = (agentId: string) => {
+    if (planLimits.agents === null) return true;
+    const idx = agents.findIndex(a => a.id === agentId);
+    return idx > -1 && idx < planLimits.agents;
+  };
 
   const storageKey = `nex_ai_agents_${business?.id || 'default'}`;
   const logsKey = `nex_ai_logs_${business?.id || 'default'}`;
@@ -272,6 +280,10 @@ export default function AiWorkforcePage() {
   // Run a task directly with an agent
   const handleExecuteTask = async (agent: AgentDefinition, promptText: string) => {
     if (!promptText.trim()) return;
+    if (!agentAllowed(agent.id)) {
+      toastWarning(`The ${planLimits.name} plan includes ${planLimits.agents} AI agent${planLimits.agents === 1 ? '' : 's'}. Upgrade on the Subscriptions page to use ${agent.name}.`);
+      return;
+    }
     setIsGenerating(true);
 
     const storeContext = {
@@ -341,6 +353,10 @@ export default function AiWorkforcePage() {
 
   // Run Workforce Sync
   const handleRunWorkforceSync = async () => {
+    if (planLimits.agents !== null && planLimits.agents < 4) {
+      toastWarning(`Workforce sync runs all 4 agents, which needs the Growth Pro plan or higher. You're on ${planLimits.name}.`);
+      return;
+    }
     setIsSyncingWorkforce(true);
     setActiveTab('sync');
 
@@ -375,6 +391,8 @@ export default function AiWorkforcePage() {
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         };
         setLogs(prev => [newLog, ...prev]);
+      } else if (data.error) {
+        toastError(data.error);
       }
     } catch (e: any) {
       toastError('Failed to run workforce sync');

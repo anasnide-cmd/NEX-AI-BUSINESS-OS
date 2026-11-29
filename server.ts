@@ -5,6 +5,29 @@ import { GoogleGenAI } from '@google/genai';
 import { adminAuth } from './server/firebaseAdmin';
 import { registerSubscriptionRoutes } from './server/subscriptionRoutes';
 import { registerCheckoutRoutes } from './server/checkoutRoutes';
+import { useAiQuota, planForUser } from './server/usage';
+import { PLAN_LIMITS } from './src/constants/planLimits';
+
+const clip = (v: unknown, max: number) => String(v ?? '').slice(0, max);
+
+// Checks and records the user's daily AI allowance. Sends a 429 and returns false when it's used up.
+async function takeAiQuota(res: express.Response, cost = 1): Promise<boolean> {
+  try {
+    const q = await useAiQuota(res.locals.uid, cost);
+    if (!q.ok) {
+      res.status(429).json({
+        success: false,
+        error: `You've used today's ${q.limit} AI requests on the ${q.plan === 'free' ? 'Free' : q.plan} plan. Upgrade your plan or try again tomorrow.`,
+        limitReached: true
+      });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('AI quota check failed, allowing the request:', err);
+    return true;
+  }
+}
 
 // Rejects API calls that don't carry a valid Firebase ID token from a signed-in user.
 async function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
@@ -48,14 +71,21 @@ function buildKnowledgeSection(knowledge: unknown): string {
   return `Business Knowledge Base (use this as the source of truth for policies, products and FAQs; if it doesn't cover a question, say so rather than guessing):\n\n${parts.join('\n\n')}`;
 }
 
-// Intelligent fallback heuristic engine for when API key is unset or quota depleted
+// Shown at the top of every template answer so nobody mistakes it for real analysis.
+const FALLBACK_NOTICE = '> **The AI is unavailable right now**, so this is a general template, not an analysis of your business. Please try again in a few minutes for a tailored answer.\n\n';
+
+// Template answers for when the Gemini key is missing or the call fails.
 function generateFallbackAgentResponse(agentId: string, agentName: string, prompt: string, context?: any): string {
+  return FALLBACK_NOTICE + fallbackTemplate(agentId, agentName, prompt, context);
+}
+
+function fallbackTemplate(agentId: string, agentName: string, prompt: string, context?: any): string {
   const bizName = context?.businessName || 'Your Store';
   const bizDesc = context?.businessDescription || 'premium goods and services';
   const products = context?.products || [];
   const prodList = products.length > 0
-    ? products.map((p: any) => `• ${p.name || 'Item'} ($${p.price || 0}) [Stock: ${p.stock ?? 'In Stock'}]`).join('\n')
-    : '• Signature Store Bestseller ($49.00)\n• Premium Add-on Bundle ($29.00)\n• Starter Kit ($19.00)';
+    ? products.slice(0, 20).map((p: any) => `• ${p.name || 'Item'} (RM ${p.price || 0}) [Stock: ${p.stock ?? 'In Stock'}]`).join('\n')
+    : '• (Add products to your catalog to get product-specific suggestions.)';
 
   switch (agentId) {
     case 'sales':
@@ -68,7 +98,7 @@ ${prodList}
 
 #### 2. Conversion Strategy:
 - **Value Anchor**: Emphasize how ${bizName}'s offerings solve the customer's direct pain point (${bizDesc}).
-- **Smart Incentive**: Offer a tiered incentive (e.g., free shipping or 10% off with code \`WELCOME10\` on orders over $50).
+- **Smart Incentive**: Offer a tiered incentive (e.g., free shipping or 10% off with code \`WELCOME10\` on orders over RM 50).
 - **Urgency Hook**: Highlight current stock velocity to encourage checkout completion today.
 
 #### 3. Recommended Customer Pitch:
@@ -138,12 +168,10 @@ The ${bizName} Team`;
 **Analysis Request**: "${prompt}"
 **Entity**: **${bizName}**
 
-#### Key Performance Indicators & Forecast:
-| Metric | Baseline | Target | Optimization Pathway |
-| :--- | :--- | :--- | :--- |
-| **Conversion Rate** | 2.8% | 3.5% | Streamline checkout steps & add social proof |
-| **Average Order Value (AOV)** | $64.20 | $78.00 | Introduce complementary 2-item product bundles |
-| **Repeat Purchase Rate** | 22% | 28% | Deploy automated day-14 post-purchase email |
+#### Numbers to check in your Analytics page:
+- **Conversion rate**: visitors who place an order
+- **Average order value**: total sales divided by number of orders
+- **Repeat purchase rate**: customers with more than one order
 
 #### Actionable Recommendations:
 1. **Catalog Merchandising**: Group top complementary items together on the storefront home banner to encourage multi-item carts.
@@ -158,9 +186,7 @@ The ${bizName} Team`;
 
 #### Analysis & Execution Summary:
 - **Context Evaluated**: ${bizDesc}
-- **Status**: Completed with high-confidence parameters
-- **Output**:
-Based on your instructions, ${agentName} has analyzed the provided parameters. The recommended next step is to review the suggested action items, apply appropriate tags to relevant catalog entries, and confirm the workflow rollout in your dashboard settings.`;
+- **Suggested next step**: The recommended next step is to review the suggested action items, apply appropriate tags to relevant catalog entries, and confirm the workflow rollout in your dashboard settings.`;
   }
 }
 
@@ -188,11 +214,18 @@ async function startServer() {
   // POST /api/ai/agent-run
   app.post('/api/ai/agent-run', requireAuth, async (req, res) => {
     const startTime = Date.now();
-    const { agentId, agentName, taskPrompt, systemInstruction, context, tone, temperature } = req.body;
+    const { agentId, context } = req.body;
+    // Everything from the browser is length-capped so the endpoint can't be used as a general AI proxy.
+    const agentName = clip(req.body.agentName, 80);
+    const taskPrompt = clip(req.body.taskPrompt, 4000);
+    const systemInstruction = clip(req.body.systemInstruction, 2000);
+    const tone = clip(req.body.tone, 200);
+    const temperature = typeof req.body.temperature === 'number' ? Math.min(1, Math.max(0, req.body.temperature)) : 0.7;
 
     if (!taskPrompt) {
       return res.status(400).json({ success: false, error: 'taskPrompt is required' });
     }
+    if (!(await takeAiQuota(res))) return;
 
     const ai = getGenAI();
     let responseText = '';
@@ -200,21 +233,23 @@ async function startServer() {
 
     if (ai) {
       try {
+        const businessName = clip(context?.businessName, 120) || 'an e-commerce business';
         const fullSystemPrompt = [
-          systemInstruction || `You are ${agentName}, a specialized AI agent working for ${context?.businessName || 'an e-commerce business'}.`,
+          `You are ${agentName || 'an AI agent'}, working only for ${businessName}, an online business using NEX. Only help with tasks for this business (sales, support, marketing, analysis, operations). Politely decline unrelated requests.`,
+          systemInstruction ? `Merchant's instructions for this agent:\n${systemInstruction}` : '',
           `Tone: ${tone || 'professional, helpful, concise, and conversion-oriented'}.`,
-          `Business Context: ${context?.businessDescription || ''}`,
-          `Available Products: ${JSON.stringify(context?.products || [])}`,
+          `Business Context: ${clip(context?.businessDescription, 2000)}`,
+          `Available Products: ${clip(JSON.stringify(Array.isArray(context?.products) ? context.products.slice(0, 100) : []), 20000)}`,
           buildKnowledgeSection(context?.knowledge),
           'Format responses with clear Markdown headings, bullet points, and actionable items.'
-        ].join('\n\n');
+        ].filter(Boolean).join('\n\n');
 
         const geminiResponse = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: taskPrompt,
           config: {
             systemInstruction: fullSystemPrompt,
-            temperature: typeof temperature === 'number' ? temperature : 0.7,
+            temperature,
           }
         });
 
@@ -244,7 +279,10 @@ async function startServer() {
   // POST /api/ai/sync-workforce
   app.post('/api/ai/sync-workforce', requireAuth, async (req, res) => {
     const startTime = Date.now();
-    const { businessName = 'Your Business', businessDescription = '', products = [], knowledge = [] } = req.body;
+    const businessName = clip(req.body.businessName, 120) || 'Your Business';
+    const businessDescription = clip(req.body.businessDescription, 2000);
+    const products = Array.isArray(req.body.products) ? req.body.products.slice(0, 100) : [];
+    const knowledge = req.body.knowledge || [];
     const knowledgeSection = buildKnowledgeSection(knowledge);
 
     const agents = [
@@ -254,10 +292,20 @@ async function startServer() {
       { id: 'analyst', name: 'Analyst Agent', task: 'Synthesize core business metrics, target AOV growth, and identify conversion bottlenecks.' }
     ];
 
-    const reports: any[] = [];
     const context = { businessName, businessDescription, products };
+    try {
+      const plan = await planForUser(res.locals.uid);
+      const allowed = PLAN_LIMITS[plan.key].agents;
+      if (plan.known && allowed !== null && allowed < agents.length) {
+        return res.status(403).json({ success: false, error: `Workforce sync runs all ${agents.length} agents, which needs the Growth Pro plan or higher.` });
+      }
+    } catch (err) {
+      console.warn('Could not check plan for workforce sync:', err);
+    }
+    if (!(await takeAiQuota(res, agents.length))) return;
 
-    for (const agent of agents) {
+    // The four agents are independent, so ask them at the same time.
+    const reports = await Promise.all(agents.map(async (agent) => {
       let output = '';
       let source = 'nex-agent-core';
       const ai = getGenAI();
@@ -289,14 +337,14 @@ async function startServer() {
         output = generateFallbackAgentResponse(agent.id, agent.name, agent.task, context);
       }
 
-      reports.push({
+      return {
         agentId: agent.id,
         agentName: agent.name,
         output,
         source,
         status: 'Completed'
-      });
-    }
+      };
+    }));
 
     return res.json({
       success: true,
@@ -308,10 +356,12 @@ async function startServer() {
 
   // POST /api/ai/chat
   app.post('/api/ai/chat', requireAuth, async (req, res) => {
-    const { message, context } = req.body;
+    const { context } = req.body;
+    const message = clip(req.body.message, 4000);
     if (!message) {
       return res.status(400).json({ error: 'Message is required' });
     }
+    if (!(await takeAiQuota(res))) return;
 
     const ai = getGenAI();
     let reply = '';
@@ -324,8 +374,8 @@ async function startServer() {
           contents: message,
           config: {
             systemInstruction: [
-              `You are NEX AI Workspace Orchestrator for ${context?.businessName || 'the merchant'}. Assist with sales, inventory, storefront optimization, marketing campaigns, and customer support with clarity, precision, and actionable guidance.`,
-              context?.businessDescription ? `Business Context: ${context.businessDescription}` : '',
+              `You are NEX AI Workspace Orchestrator for ${clip(context?.businessName, 120) || 'the merchant'}. Assist with sales, inventory, storefront optimization, marketing campaigns, and customer support with clarity, precision, and actionable guidance.`,
+              context?.businessDescription ? `Business Context: ${clip(context.businessDescription, 2000)}` : '',
               buildKnowledgeSection(context?.knowledge)
             ].filter(Boolean).join('\n\n'),
             temperature: 0.7
@@ -341,12 +391,7 @@ async function startServer() {
     }
 
     if (!reply) {
-      reply = `I have received and processed your request regarding "${message}". 
-      
-Here is the recommended action plan for ${context?.businessName || 'your business'}:
-1. **Catalog Alignment**: Ensure the relevant products or collections are visible and active on your storefront.
-2. **Automated Follow-ups**: Leverage our AI workforce to automate customer communications and marketing drafts.
-3. **Data Protection**: All responses and inputs are protected under NEX enterprise guardrails.`;
+      reply = `The AI assistant isn't available right now, so I can't give a tailored answer. Please try again in a few minutes.`;
     }
 
     return res.json({

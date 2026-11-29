@@ -3,6 +3,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getServerDb } from './firebaseAdmin';
 import { paypalSettings, paypalRequest } from './paypal';
 import { finalizeStorefrontOrder } from './orders';
+import { storefrontOrdersThisMonth } from './usage';
+import { limitsFor, atLimit } from '../src/constants/planLimits';
 
 /**
  * Storefront checkout with PayPal (PayPal balance or card). Prices always come from
@@ -64,6 +66,12 @@ export function registerCheckoutRoutes(app: express.Express) {
       const bizSnap = await db.collection('businesses').doc(businessId).get();
       if (!bizSnap.exists) return res.status(404).json({ success: false, error: 'Unknown store.' });
       const biz = bizSnap.data()!;
+
+      // The store's plan caps online orders per month.
+      const limits = limitsFor(biz.subscription);
+      if (limits.monthlyOrders !== null && atLimit(await storefrontOrdersThisMonth(businessId), limits.monthlyOrders)) {
+        return res.status(403).json({ success: false, error: 'This store is not taking online payments right now. Please order via WhatsApp.' });
+      }
 
       const lineItems: Array<{ productId: string; name: string; quantity: number; unitPrice: number }> = [];
       for (const item of items) {

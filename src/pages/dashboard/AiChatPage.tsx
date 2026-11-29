@@ -103,7 +103,7 @@ export default function AiChatPage() {
       const fallbackResponse: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: 'I have received your query. All business interactions are monitored by NEX Data Loss Prevention (DLP) to protect confidential metrics, customer details, and payment data.',
+        content: "I couldn't reach the AI. Please check your connection and try again.",
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages(prev => [...prev, fallbackResponse]);

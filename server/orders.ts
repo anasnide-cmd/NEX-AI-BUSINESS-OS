@@ -1,4 +1,5 @@
 import { FieldValue, Firestore } from 'firebase-admin/firestore';
+import { countStorefrontOrder } from './usage';
 
 export async function findOrderByPayPalOrderId(db: Firestore, paypalOrderId: string) {
   const snap = await db.collection('orders').where('paypalOrderId', '==', paypalOrderId).limit(1).get();
@@ -51,6 +52,8 @@ export async function finalizeStorefrontOrder(
   });
 
   if (outcome === 'paid') {
+    const paid = (await orderRef.get()).data();
+    await countStorefrontOrder(paid?.businessId).catch(err => console.warn('Could not count storefront order:', err));
     await recordCustomer(db, orderId).catch(err => console.warn('Could not record storefront customer:', err));
   }
   return outcome;

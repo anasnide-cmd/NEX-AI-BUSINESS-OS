@@ -6,9 +6,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 import { runAutomationsFor } from '@/services/automations';
+import { limitsFor, atLimit } from '@/constants/planLimits';
 
 export default function ProductsPage() {
   const { user, business } = useAuth();
+  const planLimits = limitsFor(business?.subscription);
+  const [limitMessage, setLimitMessage] = useState('');
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
@@ -83,10 +86,23 @@ export default function ProductsPage() {
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Products</h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Manage your inventory and product catalog.</p>
         </div>
-        <Button className="gap-2" onClick={() => setIsAdding(true)}>
+        <Button className="gap-2" onClick={() => {
+          if (atLimit(products.length, planLimits.products)) {
+            setLimitMessage(`The ${planLimits.name} plan allows up to ${planLimits.products} products. Upgrade on the Subscriptions page to add more.`);
+            return;
+          }
+          setLimitMessage('');
+          setIsAdding(true);
+        }}>
           <Plus className="w-4 h-4" /> Add Product
         </Button>
       </div>
+
+      {limitMessage && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          {limitMessage}
+        </div>
+      )}
 
       {isAdding && (
         <div className="fixed inset-0 z-50 bg-zinc-900/50 dark:bg-black/70 flex items-center justify-center p-4">
