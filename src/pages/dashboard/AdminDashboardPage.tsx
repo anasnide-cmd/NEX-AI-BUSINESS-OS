@@ -42,7 +42,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, getDocs, doc, deleteDoc, updateDoc, addDoc, onSnapshot, query, where } from 'firebase/firestore';
-import { fetchFounderDonations, fetchDonorContacts, FounderDonation } from '@/services/founderFund';
+import { fetchFounderDonations, fetchDonorContacts, FounderDonation, isConfirmedDonation, setDonationVerified } from '@/services/founderFund';
 import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export default function AdminDashboardPage() {
@@ -1464,10 +1464,13 @@ export default function AdminDashboardPage() {
             <div className="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-medium text-zinc-500">Total Funds Raised</p>
+                  <p className="text-xs font-medium text-zinc-500">Confirmed Received</p>
                   <h3 className="text-2xl font-bold text-zinc-900 mt-1">
-                    ${founderDonations.reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString()}
+                    US${founderDonations.filter(isConfirmedDonation).reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString()}
                   </h3>
+                  <p className="text-[12px] text-zinc-500 mt-0.5">
+                    Pledged, not confirmed: US${founderDonations.filter(d => !isConfirmedDonation(d)).reduce((sum, d) => sum + (d.amount || 0), 0).toLocaleString()}
+                  </p>
                 </div>
                 <div className="p-2.5 bg-rose-50 text-rose-600 rounded-lg">
                   <Heart className="w-5 h-5 fill-rose-500 text-rose-500" />
@@ -1489,7 +1492,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-1 text-xs text-indigo-600 font-medium">
-                Verified community contributors
+                {founderDonations.filter(isConfirmedDonation).length} confirmed as received
               </div>
             </div>
 
@@ -1498,7 +1501,7 @@ export default function AdminDashboardPage() {
                 <div>
                   <p className="text-xs font-medium text-zinc-500">Average Contribution</p>
                   <h3 className="text-2xl font-bold text-zinc-900 mt-1">
-                    ${founderDonations.length > 0 
+                    US${founderDonations.length > 0 
                       ? Math.round(founderDonations.reduce((sum, d) => sum + (d.amount || 0), 0) / founderDonations.length)
                       : 0}
                   </h3>
@@ -1610,7 +1613,7 @@ export default function AdminDashboardPage() {
                           <div className="text-[11px] text-zinc-500">{d.donorEmail || 'Hidden'}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm font-bold text-zinc-900">${d.amount}</span>
+                          <span className="text-sm font-bold text-zinc-900">US${d.amount}</span>
                           <span className="text-[10px] text-zinc-500 ml-1">
                             {d.frequency === 'monthly' ? '/mo' : 'one-time'}
                           </span>
@@ -1622,7 +1625,7 @@ export default function AdminDashboardPage() {
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap capitalize text-zinc-700 font-medium">
-                          {d.paymentMethod === 'card' && '💳 Card'}
+                          {d.paymentMethod === 'card' && '💳 Card (old, unpaid)'}
                           {d.paymentMethod === 'crypto' && '⚡ Crypto'}
                           {d.paymentMethod === 'paypal' && '🅿️ PayPal'}
                           {d.paymentMethod === 'coffee' && '☕ BuyMeACoffee'}
@@ -1634,8 +1637,27 @@ export default function AdminDashboardPage() {
                         <td className="px-6 py-4 text-zinc-600 max-w-xs truncate" title={d.message || 'No message'}>
                           {d.message ? `"${d.message}"` : <span className="text-zinc-400 italic">None</span>}
                         </td>
-                        <td className="px-6 py-4 text-right">
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
                           <button
+                            onClick={async () => {
+                              if (!d.id) return;
+                              const next = !isConfirmedDonation(d);
+                              try {
+                                await setDonationVerified(d.id, next);
+                                setFounderDonations(prev => prev.map(item => item.id === d.id ? { ...item, verified: next } : item));
+                                toastSuccess(next ? 'Marked as received' : 'Marked as pledge', next ? 'This contribution now counts toward the public total.' : 'This contribution no longer counts toward the public total.');
+                              } catch (err) {
+                                console.error('Error updating donation:', err);
+                                toastError('Update Failed', 'Could not update this record.');
+                              }
+                            }}
+                            className={`mr-2 px-2 py-1 rounded-md text-xs font-semibold border ${isConfirmedDonation(d) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'}`}
+                            title={isConfirmedDonation(d) ? 'Received. Click to mark as an unconfirmed pledge' : 'Click once you have received this payment'}
+                          >
+                            {isConfirmedDonation(d) ? 'Received' : 'Mark received'}
+                          </button>
+                          <button
+                            aria-label="Delete record"
                             onClick={() => {
                               confirm({
                                 title: 'Remove Backer Record?',

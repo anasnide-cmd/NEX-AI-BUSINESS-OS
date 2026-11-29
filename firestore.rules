@@ -134,6 +134,7 @@ service cloud.firestore {
         && request.resource.data.donorName is string
         && request.resource.data.donorName.size() <= 100
         && !('donorEmail' in request.resource.data)
+        && !('verified' in request.resource.data)
         && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 2000))
         && (!('likes' in request.resource.data) || request.resource.data.likes <= 1)
         && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid);
