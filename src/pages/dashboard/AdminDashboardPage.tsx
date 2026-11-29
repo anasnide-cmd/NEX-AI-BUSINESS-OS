@@ -42,7 +42,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, getDocs, doc, deleteDoc, updateDoc, addDoc, onSnapshot, query, where } from 'firebase/firestore';
-import { fetchFounderDonations, FounderDonation } from '@/services/founderFund';
+import { fetchFounderDonations, fetchDonorContacts, FounderDonation } from '@/services/founderFund';
 import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
 
 export default function AdminDashboardPage() {
@@ -279,8 +279,8 @@ export default function AdminDashboardPage() {
 
       // 7. Fetch founder fund donations
       try {
-        const donations = await fetchFounderDonations();
-        setFounderDonations(donations);
+        const [donations, contacts] = await Promise.all([fetchFounderDonations(), fetchDonorContacts()]);
+        setFounderDonations(donations.map(d => ({ ...d, donorEmail: (d.id && contacts[d.id]) || d.donorEmail })));
       } catch (err) {
         console.warn("Error fetching founder donations:", err);
       }
@@ -1542,8 +1542,8 @@ export default function AdminDashboardPage() {
                   size="sm" 
                   variant="outline" 
                   onClick={async () => {
-                    const donations = await fetchFounderDonations();
-                    setFounderDonations(donations);
+                    const [donations, contacts] = await Promise.all([fetchFounderDonations(), fetchDonorContacts()]);
+                    setFounderDonations(donations.map(d => ({ ...d, donorEmail: (d.id && contacts[d.id]) || d.donorEmail })));
                     toastSuccess('Refreshed', 'Backer list updated.');
                   }}
                   className="text-xs gap-1"
