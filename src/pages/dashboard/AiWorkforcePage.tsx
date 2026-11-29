@@ -33,6 +33,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { authFetch } from '@/lib/api';
+import { loadKnowledgeForAi } from '@/services/knowledge';
 
 export interface AgentDefinition {
   id: string;
@@ -284,6 +285,7 @@ export default function AiWorkforcePage() {
     };
 
     try {
+      const knowledge = await loadKnowledgeForAi(business?.id, user?.uid);
       const res = await authFetch('/api/ai/agent-run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -292,7 +294,7 @@ export default function AiWorkforcePage() {
           agentName: agent.name,
           taskPrompt: promptText,
           systemInstruction: agent.systemInstruction.replace('{STORE_NAME}', business?.name || 'our store'),
-          context: storeContext,
+          context: { ...storeContext, knowledge },
           tone: agent.tone,
           temperature: agent.temperature
         })
@@ -343,13 +345,15 @@ export default function AiWorkforcePage() {
     setActiveTab('sync');
 
     try {
+      const knowledge = await loadKnowledgeForAi(business?.id, user?.uid);
       const res = await authFetch('/api/ai/sync-workforce', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           businessName: business?.name || 'Your Business',
           businessDescription: business?.description || '',
-          products: products.slice(0, 10)
+          products: products.slice(0, 10),
+          knowledge
         })
       });
 

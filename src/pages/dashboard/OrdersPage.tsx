@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { runAutomationsFor } from '@/services/automations';
 
 export default function OrdersPage() {
   const { user, business } = useAuth();
@@ -49,7 +50,7 @@ export default function OrdersPage() {
     setSubmitting(true);
     try {
       const numericTotal = parseFloat(formData.total) || 0;
-      await addDoc(collection(db, 'orders'), {
+      const orderRef = await addDoc(collection(db, 'orders'), {
         businessId: business.id,
         userId: user.uid,
         customer: formData.customer,
@@ -58,6 +59,13 @@ export default function OrdersPage() {
         status: formData.status,
         date: new Date().toLocaleDateString(),
         createdAt: serverTimestamp()
+      });
+      // Runs in the background; automation errors never block saving the order.
+      runAutomationsFor('new_order', {
+        businessId: business.id,
+        userId: user.uid,
+        storeName: business.name,
+        order: { id: orderRef.id, customer: formData.customer, total: numericTotal, items: formData.items }
       });
       setIsAdding(false);
       setFormData({ customer: '', items: '', total: '', status: 'Completed' });
