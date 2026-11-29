@@ -598,7 +598,7 @@ export default function StorefrontPublicPage() {
                 <div className="p-5 flex flex-col flex-1 space-y-2">
                   <h3 className="font-bold text-base line-clamp-1">{product.name}</h3>
                   <p className="text-xs text-zinc-500 line-clamp-2 leading-snug">
-                    {product.description || 'Premium quality item from our store inventory.'}
+                    {product.description || ''}
                   </p>
 
                   <div className="mt-auto pt-4 flex items-center justify-between border-t border-zinc-100">
