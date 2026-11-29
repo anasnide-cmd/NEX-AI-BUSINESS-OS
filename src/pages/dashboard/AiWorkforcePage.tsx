@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { 
   Bot, 
   FileText, 
@@ -230,6 +231,40 @@ export default function AiWorkforcePage() {
   // Workforce Sync State
   const [isSyncingWorkforce, setIsSyncingWorkforce] = useState(false);
   const [syncReports, setSyncReports] = useState<any[] | null>(null);
+
+  // Agent setup is saved to Firestore (ai_workforce/{businessId}) so it follows the seller to
+  // any device. localStorage is kept as a fast first paint and offline fallback.
+  const cloudLoaded = useRef(false);
+  useEffect(() => {
+    cloudLoaded.current = false;
+    if (!business?.id || !user) return;
+    let cancelled = false;
+    getDoc(doc(db, 'ai_workforce', business.id))
+      .then(snap => {
+        if (cancelled) return;
+        const data = snap.data();
+        if (Array.isArray(data?.agents) && data.agents.length > 0) setAgents(data.agents);
+        if (Array.isArray(data?.logs)) setLogs(prev => (prev.length ? prev : data.logs));
+      })
+      .catch(err => console.warn('Could not load saved agents:', err))
+      .finally(() => { if (!cancelled) cloudLoaded.current = true; });
+    return () => { cancelled = true; };
+  }, [business?.id, user?.uid]);
+
+  useEffect(() => {
+    if (!cloudLoaded.current || !business?.id || !user) return;
+    const t = setTimeout(() => {
+      // Firestore rejects undefined values, so round-trip through JSON to drop them.
+      const payload = JSON.parse(JSON.stringify({ agents, logs: logs.slice(0, 20) }));
+      setDoc(doc(db, 'ai_workforce', business.id), {
+        businessId: business.id,
+        userId: user.uid,
+        ...payload,
+        updatedAt: new Date().toISOString()
+      }).catch(err => console.warn('Could not save agents:', err));
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [agents, logs, business?.id, user?.uid]);
 
   // Persist agents
   useEffect(() => {

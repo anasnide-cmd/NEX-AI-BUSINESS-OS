@@ -49,8 +49,17 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/businesses/$(businessId)).data.userId == request.auth.uid;
     }
 
+    // The seller's AI agent setup and recent agent logs.
+    match /ai_workforce/{businessId} {
+      allow read: if isAdmin() || ownsBusiness(businessId);
+      allow create, update: if ownsBusiness(businessId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.businessId == businessId;
+      allow delete: if isAdmin() || ownsBusiness(businessId);
+    }
+
     match /business_private/{businessId} {
-      allow read: if isAdmin() || (resource != null && isOwner(resource.data.userId));
+      allow read: if isAdmin() || ownsBusiness(businessId);
       allow create, update: if isAdmin() || (ownsBusiness(businessId)
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.businessId == businessId
