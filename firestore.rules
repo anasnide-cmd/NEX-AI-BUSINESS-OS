@@ -31,9 +31,31 @@ service cloud.firestore {
     match /businesses/{businessId} {
       allow read: if true;
       allow delete: if isOwner(resource.data.userId) || isAdmin();
-      allow create: if isOwner(request.resource.data.userId) && !('subscription' in request.resource.data);
+      // Business records are public (storefronts read them), so payout details must never be
+      // stored here. They live in business_private. Owners may only remove an old bankDetails field.
+      allow create: if isOwner(request.resource.data.userId)
+        && !('subscription' in request.resource.data)
+        && !('bankDetails' in request.resource.data);
       allow update: if isAdmin() || (isOwner(resource.data.userId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subscription', 'userId']));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subscription', 'userId'])
+        && !('bankDetails' in request.resource.data && request.resource.data.diff(resource.data).affectedKeys().hasAny(['bankDetails'])));
+    }
+
+    // Private payout details (bank account, DuitNow ID, wallets). Only the business owner and
+    // admins can read or write them.
+    function ownsBusiness(businessId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/businesses/$(businessId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.userId == request.auth.uid;
+    }
+
+    match /business_private/{businessId} {
+      allow read: if isAdmin() || (resource != null && isOwner(resource.data.userId));
+      allow create, update: if isAdmin() || (ownsBusiness(businessId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.businessId == businessId
+        && request.resource.data.keys().hasOnly(['businessId', 'userId', 'bankDetails']));
+      allow delete: if isAdmin() || ownsBusiness(businessId);
     }
     
     match /products/{productId} {

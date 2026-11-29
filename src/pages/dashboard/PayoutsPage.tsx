@@ -27,7 +27,8 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
-import { collection, query, where, onSnapshot, getDocs, addDoc, updateDoc, doc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, getDocs, addDoc } from 'firebase/firestore';
+import { subscribeToBankDetails, saveBankDetails, BankDetails } from '@/services/businessPrivate';
 import { countsAsRevenue } from '@/lib/orders';
 
 export interface PayoutMethodDef {
@@ -141,16 +142,19 @@ export default function PayoutsPage() {
 
   // Edit Settlement Destination Modal state
   const [isEditingBank, setIsEditingBank] = useState(false);
+  // Payout details come from the private record, never the public business record.
+  const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
+  useEffect(() => subscribeToBankDetails(business as any, user?.uid, setBankDetails), [business?.id, user?.uid]);
   const [savingBank, setSavingBank] = useState(false);
   const [bankForm, setBankForm] = useState({
-    bankName: business?.bankDetails?.bankName || 'Maybank',
-    accountHolder: business?.bankDetails?.accountHolder || business?.name || '',
-    accountNumber: business?.bankDetails?.accountNumber || '',
-    duitnowId: business?.bankDetails?.duitnowId || '',
-    swiftCode: business?.bankDetails?.swiftCode || '',
-    cryptoWallet: business?.bankDetails?.cryptoWallet || '',
-    cryptoNetwork: business?.bankDetails?.cryptoNetwork || 'TRC20 (Tron)',
-    paypalEmail: business?.bankDetails?.paypalEmail || ''
+    bankName: bankDetails?.bankName || 'Maybank',
+    accountHolder: bankDetails?.accountHolder || business?.name || '',
+    accountNumber: bankDetails?.accountNumber || '',
+    duitnowId: bankDetails?.duitnowId || '',
+    swiftCode: bankDetails?.swiftCode || '',
+    cryptoWallet: bankDetails?.cryptoWallet || '',
+    cryptoNetwork: bankDetails?.cryptoNetwork || 'TRC20 (Tron)',
+    paypalEmail: bankDetails?.paypalEmail || ''
   });
 
   // Filters & Search
@@ -159,27 +163,27 @@ export default function PayoutsPage() {
 
   // Sync bank form when business changes
   useEffect(() => {
-    if (business?.bankDetails) {
+    if (bankDetails) {
       setBankForm({
-        bankName: business.bankDetails.bankName || 'Maybank',
-        accountHolder: business.bankDetails.accountHolder || business.name || '',
-        accountNumber: business.bankDetails.accountNumber || '',
-        duitnowId: business.bankDetails.duitnowId || '',
-        swiftCode: business.bankDetails.swiftCode || '',
-        cryptoWallet: business.bankDetails.cryptoWallet || '',
-        cryptoNetwork: business.bankDetails.cryptoNetwork || 'TRC20 (Tron)',
-        paypalEmail: business.bankDetails.paypalEmail || ''
+        bankName: bankDetails.bankName || 'Maybank',
+        accountHolder: bankDetails.accountHolder || business?.name || '',
+        accountNumber: bankDetails.accountNumber || '',
+        duitnowId: bankDetails.duitnowId || '',
+        swiftCode: bankDetails.swiftCode || '',
+        cryptoWallet: bankDetails.cryptoWallet || '',
+        cryptoNetwork: bankDetails.cryptoNetwork || 'TRC20 (Tron)',
+        paypalEmail: bankDetails.paypalEmail || ''
       });
       setRequestForm(prev => ({
         ...prev,
-        bankName: business.bankDetails.bankName || prev.bankName,
-        accountHolder: business.bankDetails.accountHolder || prev.accountHolder,
-        accountNumber: business.bankDetails.accountNumber || prev.accountNumber,
-        cryptoWallet: business.bankDetails.cryptoWallet || prev.cryptoWallet,
-        paypalEmail: business.bankDetails.paypalEmail || prev.paypalEmail
+        bankName: bankDetails.bankName || prev.bankName,
+        accountHolder: bankDetails.accountHolder || prev.accountHolder,
+        accountNumber: bankDetails.accountNumber || prev.accountNumber,
+        cryptoWallet: bankDetails.cryptoWallet || prev.cryptoWallet,
+        paypalEmail: bankDetails.paypalEmail || prev.paypalEmail
       }));
     }
-  }, [business]);
+  }, [bankDetails, business?.name]);
 
   // Fetch sales & listen to payout requests live
   useEffect(() => {
@@ -247,9 +251,9 @@ export default function PayoutsPage() {
 
   // Open Request Modal with pre-filled bank data
   const handleOpenRequestModal = () => {
-    const defaultBank = business?.bankDetails?.bankName || 'Maybank';
-    const defaultHolder = business?.bankDetails?.accountHolder || business?.name || '';
-    const defaultAcc = business?.bankDetails?.accountNumber || '';
+    const defaultBank = bankDetails?.bankName || 'Maybank';
+    const defaultHolder = bankDetails?.accountHolder || business?.name || '';
+    const defaultAcc = bankDetails?.accountNumber || '';
 
     setRequestForm({
       amount: availableBalance > 0 ? (availableBalance / 2).toFixed(2) : '100.00',
@@ -257,9 +261,9 @@ export default function PayoutsPage() {
       bankName: defaultBank,
       accountHolder: defaultHolder,
       accountNumber: defaultAcc,
-      cryptoWallet: business?.bankDetails?.cryptoWallet || '',
+      cryptoWallet: bankDetails?.cryptoWallet || '',
       cryptoNetwork: 'TRC20',
-      paypalEmail: business?.bankDetails?.paypalEmail || '',
+      paypalEmail: bankDetails?.paypalEmail || '',
       notes: ''
     });
     setIsRequesting(true);
@@ -345,25 +349,21 @@ export default function PayoutsPage() {
   // Save Bank / Settlement Settings
   const handleSaveBankDetails = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!business?.id) {
+    if (!business?.id || !user) {
       toastError('Error', 'No business profile found to update settlement details.');
       return;
     }
     setSavingBank(true);
     try {
-      const bizRef = doc(db, 'businesses', business.id);
-      await updateDoc(bizRef, {
-        bankDetails: {
-          bankName: bankForm.bankName,
-          accountHolder: bankForm.accountHolder,
-          accountNumber: bankForm.accountNumber,
-          duitnowId: bankForm.duitnowId,
-          swiftCode: bankForm.swiftCode,
-          cryptoWallet: bankForm.cryptoWallet,
-          cryptoNetwork: bankForm.cryptoNetwork,
-          paypalEmail: bankForm.paypalEmail,
-          updatedAt: new Date().toISOString()
-        }
+      await saveBankDetails(business.id, user!.uid, {
+        bankName: bankForm.bankName,
+        accountHolder: bankForm.accountHolder,
+        accountNumber: bankForm.accountNumber,
+        duitnowId: bankForm.duitnowId,
+        swiftCode: bankForm.swiftCode,
+        cryptoWallet: bankForm.cryptoWallet,
+        cryptoNetwork: bankForm.cryptoNetwork,
+        paypalEmail: bankForm.paypalEmail
       });
       toastSuccess('Settlement Details Saved', 'Payout destinations & accounts updated successfully.');
       setIsEditingBank(false);
@@ -511,13 +511,13 @@ export default function PayoutsPage() {
             </div>
             <div className="text-xs text-zinc-600 flex flex-wrap items-center gap-x-4 gap-y-1">
               <span>
-                <strong>Bank:</strong> {business?.bankDetails?.bankName ? `${business.bankDetails.bankName} (${business.bankDetails.accountNumber})` : 'Not linked'}
+                <strong>Bank:</strong> {bankDetails?.bankName ? `${bankDetails.bankName} (${bankDetails.accountNumber})` : 'Not linked'}
               </span>
               <span>
-                <strong>Crypto USDT:</strong> {business?.bankDetails?.cryptoWallet ? `${business.bankDetails.cryptoWallet.slice(0, 10)}...` : 'Not linked'}
+                <strong>Crypto USDT:</strong> {bankDetails?.cryptoWallet ? `${bankDetails.cryptoWallet.slice(0, 10)}...` : 'Not linked'}
               </span>
               <span>
-                <strong>PayPal:</strong> {business?.bankDetails?.paypalEmail || 'Not linked'}
+                <strong>PayPal:</strong> {bankDetails?.paypalEmail || 'Not linked'}
               </span>
             </div>
           </div>
