@@ -74,7 +74,7 @@ export function registerCheckoutRoutes(app: express.Express) {
         return res.status(403).json({ success: false, error: 'This store is not taking online payments right now. Please order via WhatsApp.' });
       }
 
-      const lineItems: Array<{ productId: string; name: string; quantity: number; unitPrice: number }> = [];
+      const lineItems: Array<{ productId: string; name: string; sku: string; quantity: number; unitPrice: number }> = [];
       for (const item of items) {
         const productId = clean(item?.productId, 128);
         const quantity = Math.floor(Number(item?.quantity));
@@ -96,7 +96,7 @@ export function registerCheckoutRoutes(app: express.Express) {
         if (!(unitPrice > 0)) {
           return res.status(400).json({ success: false, error: `${p.name} has no price set. Please order via WhatsApp.` });
         }
-        lineItems.push({ productId, name: String(p.name || 'Item').slice(0, 120), quantity, unitPrice });
+        lineItems.push({ productId, name: String(p.name || 'Item').slice(0, 120), sku: String(p.sku || '').slice(0, 64), quantity, unitPrice });
       }
 
       const subtotal = Math.round(lineItems.reduce((sum, li) => sum + li.unitPrice * li.quantity, 0) * 100) / 100;
@@ -147,7 +147,7 @@ export function registerCheckoutRoutes(app: express.Express) {
         customerPhone: phone,
         shippingAddress: address,
         items: lineItems.map(li => `${li.quantity}× ${li.name}`).join(', '),
-        lineItems: lineItems.map(({ productId, quantity, unitPrice, name: n }) => ({ productId, name: n, quantity, unitPrice })),
+        lineItems: lineItems.map(({ productId, quantity, unitPrice, name: n, sku }) => ({ productId, name: n, sku, quantity, unitPrice })),
         subtotal,
         shippingFee,
         deliveryOption: choice.id,
@@ -155,6 +155,8 @@ export function registerCheckoutRoutes(app: express.Express) {
         total,
         currency: 'MYR',
         status: 'Pending Payment',
+        paymentStatus: 'Unpaid',
+        amountPaid: 0,
         paymentMethod: 'PayPal',
         paypalOrderId: pp.data.id,
         source: 'storefront',

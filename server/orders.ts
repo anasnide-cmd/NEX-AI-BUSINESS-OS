@@ -36,6 +36,8 @@ export async function finalizeStorefrontOrder(
 
     tx.update(orderRef, {
       status: 'Paid',
+      paymentStatus: 'Paid',
+      amountPaid: Number(order.total) || 0,
       paidAt: new Date().toISOString(),
       paypalCaptureId: capture.captureId || '',
       updatedAt: FieldValue.serverTimestamp()

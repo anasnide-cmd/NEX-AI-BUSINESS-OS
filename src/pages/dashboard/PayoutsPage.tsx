@@ -29,7 +29,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, onSnapshot, getDocs, addDoc } from 'firebase/firestore';
 import { subscribeToBankDetails, saveBankDetails, BankDetails } from '@/services/businessPrivate';
-import { countsAsRevenue } from '@/lib/orders';
+import { countsAsRevenue, amountPaid } from '@/lib/orders';
 
 export interface PayoutMethodDef {
   id: string;
@@ -230,7 +230,8 @@ export default function PayoutsPage() {
   }, [user]);
 
   // Financial Calculations
-  const grossSales = orders.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
+  // Only money actually received can be paid out; unpaid orders don't count yet.
+  const grossSales = orders.reduce((acc, o) => acc + amountPaid(o), 0);
   const completedPayoutsTotal = payouts
     .filter(p => p.status === 'Completed')
     .reduce((acc, p) => acc + (Number(p.grossAmount || p.amount) || 0), 0);

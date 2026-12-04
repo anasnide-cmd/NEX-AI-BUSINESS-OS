@@ -13,3 +13,14 @@ export function storeWhatsAppDigits(phone: unknown): string {
   if (digits.length < 8 || PLACEHOLDER_NUMBERS.has(digits)) return '';
   return digits;
 }
+
+/**
+ * wa.me link to message a customer. Malaysian numbers typed locally ("012-345 6789")
+ * get the 60 country code. Returns '' when the number is too short to be real.
+ */
+export function whatsappLink(phone: unknown, text?: string): string {
+  let digits = String(phone || '').replace(/[^0-9]/g, '');
+  if (digits.startsWith('0')) digits = `6${digits}`;
+  if (digits.length < 9) return '';
+  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
