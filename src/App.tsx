@@ -25,6 +25,7 @@ const AiWorkforcePage = lazy(() => import('@/pages/dashboard/AiWorkforcePage'));
 const AiChatPage = lazy(() => import('@/pages/dashboard/AiChatPage'));
 const KnowledgeBasePage = lazy(() => import('@/pages/dashboard/KnowledgeBasePage'));
 const AnalyticsPage = lazy(() => import('@/pages/dashboard/AnalyticsPage'));
+const SalesReportsPage = lazy(() => import('@/pages/dashboard/SalesReportsPage'));
 const AutomationsPage = lazy(() => import('@/pages/dashboard/AutomationsPage'));
 const SettingsPage = lazy(() => import('@/pages/dashboard/SettingsPage'));
 const StorefrontBuilderPage = lazy(() => import('@/pages/dashboard/StorefrontBuilderPage'));
@@ -66,6 +67,7 @@ export default function App() {
                   <Route path="products" element={<ProductsPage />} />
                   <Route path="customers" element={<CustomersPage />} />
                   <Route path="orders" element={<OrdersPage />} />
+                  <Route path="reports" element={<SalesReportsPage />} />
                   <Route path="ai" element={<AiWorkforcePage />} />
                   <Route path="chat" element={<AiChatPage />} />
                   <Route path="knowledge" element={<KnowledgeBasePage />} />

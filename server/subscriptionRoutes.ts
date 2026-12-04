@@ -453,7 +453,7 @@ export async function handleVerifiedEvent(db: Firestore, event: any): Promise<st
     const order = await findOrderByPayPalOrderId(db, paypalOrderId);
     if (!order) return `no storefront order for ${paypalOrderId}`;
     if (type === 'PAYMENT.CAPTURE.REFUNDED') {
-      await order.ref.update({ status: 'Refunded', refundedAt: new Date().toISOString() });
+      await order.ref.update({ status: 'Refunded', paymentStatus: 'Refunded', amountPaid: 0, refundedAt: new Date().toISOString() });
       return `order ${order.id} refunded`;
     }
     const result = await finalizeStorefrontOrder(db, order.id, { captureId: resource.id, amount: resource.amount?.value, currency: resource.amount?.currency_code });
