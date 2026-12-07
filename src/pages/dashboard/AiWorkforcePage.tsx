@@ -365,7 +365,7 @@ export default function AiWorkforcePage() {
         taskPrompt: promptText,
         output: outputText,
         status: 'Completed',
-        model: data.model || 'gemini-2.5-flash',
+        model: data.model || 'claude',
         executionMs: data.executionMs || 840,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
       };
@@ -421,7 +421,7 @@ export default function AiWorkforcePage() {
           taskPrompt: 'Full Storefront Operational & Conversion Audit across all agents',
           output: 'Synchronized operational briefings generated for Sales, Support, Marketing, and Analytics.',
           status: 'Completed',
-          model: 'gemini-2.5-flash',
+          model: 'claude',
           executionMs: data.totalExecutionMs || 1200,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         };
@@ -592,7 +592,7 @@ export default function AiWorkforcePage() {
         <div className="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Core AI Engine</p>
-            <p className="text-base font-bold text-zinc-900 mt-1">Gemini 2.5</p>
+            <p className="text-base font-bold text-zinc-900 mt-1">Claude</p>
           </div>
           <div className="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
             <Sparkles className="w-5 h-5" />
