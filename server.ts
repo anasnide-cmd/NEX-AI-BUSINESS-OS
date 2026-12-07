@@ -5,7 +5,8 @@ import compression from 'compression';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import Anthropic from '@anthropic-ai/sdk';
-import { adminAuth } from './server/firebaseAdmin';
+import { adminAuth, getServerDb } from './server/firebaseAdmin';
+import { BUSINESS_TOOLS, runBusinessTool } from './server/aiTools';
 import { registerSubscriptionRoutes } from './server/subscriptionRoutes';
 import { registerCheckoutRoutes } from './server/checkoutRoutes';
 import { registerSeoRoutes } from './server/seo';
@@ -65,30 +66,57 @@ function getClaude(): Anthropic | null {
   return claudeClient;
 }
 
+// Most tool rounds one chat message may use before Claude must answer.
+const MAX_TOOL_ROUNDS = 6;
+
 // Sends one prompt to Claude and returns its text, or '' if Claude is unavailable or declines.
 // Callers fall back to template text when this returns ''.
-async function askClaude(system: string, prompt: string, maxTokens = 4000): Promise<string> {
+// With `ownerUid`, Claude may call the read-only business tools (server/aiTools.ts) for that owner only.
+async function askClaude(system: string, prompt: string, maxTokens = 4000, ownerUid?: string): Promise<string> {
   const client = getClaude();
   if (!client) return '';
   const useFallbacks = FALLBACK_MODELS.has(CLAUDE_MODEL);
-  const response = await client.beta.messages.create({
-    model: CLAUDE_MODEL,
-    max_tokens: maxTokens,
-    system,
-    messages: [{ role: 'user', content: prompt }],
-    // Business chat and briefings don't need deep reasoning; low effort keeps replies fast and cheap.
-    output_config: { effort: 'low' },
-    ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
-  });
-  if (response.stop_reason === 'refusal') {
-    console.warn('Claude declined the request:', response.stop_details?.category ?? 'unknown');
-    return '';
+  const useTools = Boolean(ownerUid && getServerDb());
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: prompt }];
+
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const response = await client.beta.messages.create({
+      model: CLAUDE_MODEL,
+      max_tokens: maxTokens,
+      system,
+      messages,
+      // Business chat and briefings don't need deep reasoning; low effort keeps replies fast and cheap.
+      output_config: { effort: 'low' },
+      // On the last round tools are withheld so Claude has to answer with what it has.
+      ...(useTools && round < MAX_TOOL_ROUNDS ? { tools: BUSINESS_TOOLS } : {}),
+      ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+    });
+    if (response.stop_reason === 'refusal') {
+      console.warn('Claude declined the request:', response.stop_details?.category ?? 'unknown');
+      return '';
+    }
+    const toolCalls = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
+    if (response.stop_reason !== 'tool_use' || toolCalls.length === 0) {
+      return response.content
+        .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === 'text')
+        .map((block) => block.text)
+        .join('')
+        .trim();
+    }
+    // Keep Claude's whole turn (including thinking blocks) unchanged, then answer every tool call in one message.
+    messages.push({ role: 'assistant', content: response.content });
+    const results = await Promise.all(toolCalls.map(async (call): Promise<Anthropic.Beta.BetaToolResultBlockParam> => {
+      try {
+        const content = await runBusinessTool(call.name, call.input, ownerUid!);
+        return { type: 'tool_result', tool_use_id: call.id, content };
+      } catch (err: any) {
+        console.warn(`Business tool ${call.name} failed:`, err?.message || err);
+        return { type: 'tool_result', tool_use_id: call.id, content: `Error: ${err?.message || 'lookup failed'}`, is_error: true };
+      }
+    }));
+    messages.push({ role: 'user', content: results });
   }
-  return response.content
-    .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === 'text')
-    .map((block) => block.text)
-    .join('')
-    .trim();
+  return '';
 }
 
 // Turns the merchant's Knowledge Base documents into a prompt section, capped in size.
@@ -389,8 +417,9 @@ async function startServer() {
           `You are NEX AI Workspace Orchestrator for ${clip(context?.businessName, 120) || 'the merchant'}. Assist with sales, inventory, storefront optimization, marketing campaigns, and customer support with clarity, precision, and actionable guidance.`,
           context?.businessDescription ? `Business Context: ${clip(context.businessDescription, 2000)}` : '',
           buildKnowledgeSection(context?.knowledge),
-          'Reply in the language the merchant writes in (for example Bahasa Melayu or English).'
-        ].filter(Boolean).join('\n\n'), message);
+          'Reply in the language the merchant writes in (for example Bahasa Melayu or English).',
+          'You can look up this owner\'s real sales, orders, debtors, products and customers with your tools. Use them whenever a question depends on the business\'s actual data, and base numbers only on what the tools return. Amounts are in MYR.'
+        ].filter(Boolean).join('\n\n'), message, 4000, res.locals.uid);
         if (reply) source = CLAUDE_MODEL;
       } catch (err: any) {
         console.warn('Claude chat fallback engaged:', err?.message || err);
