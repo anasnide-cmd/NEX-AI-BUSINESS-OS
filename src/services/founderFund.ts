@@ -112,7 +112,7 @@ export const DEFAULT_CAMPAIGN_CONFIG: FounderCampaignConfig = {
   founderRole: 'Founder & Lead Architect',
   founderBio: 'Building NEX to give every creator, shop owner, and modern merchant their own autonomous AI workforce without enterprise complexity or exorbitant fees.',
   goalTitle: 'NEX Compute & Open Infrastructure Fund',
-  goalDescription: '100% of community contributions go directly to GPU inference costs (Gemini Flash & Pro APIs), high-availability server clusters, and keeping core developer tools accessible to independent businesses worldwide.',
+  goalDescription: '100% of community contributions go directly to GPU inference costs (Claude API), high-availability server clusters, and keeping core developer tools accessible to independent businesses worldwide.',
   targetGoalAmount: 15000,
   daysRemaining: 42,
   cryptoWallets: {

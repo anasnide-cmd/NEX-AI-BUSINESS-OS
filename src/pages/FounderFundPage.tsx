@@ -853,7 +853,7 @@ export default function FounderFundPage() {
               <div className="space-y-4">
                 <div>
                   <div className="flex justify-between text-xs font-semibold mb-1">
-                    <span className="text-zinc-800 dark:text-zinc-200">AI Model & GPU Inferences (Gemini 2.5)</span>
+                    <span className="text-zinc-800 dark:text-zinc-200">AI Model & GPU Inferences (Claude)</span>
                     <span className="text-indigo-600 dark:text-indigo-400 font-bold">45%</span>
                   </div>
                   <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">

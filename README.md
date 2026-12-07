@@ -6,7 +6,7 @@ NEX helps small online sellers run their business from one dashboard. A merchant
 
 - **Dashboard:** overview, products, customers, orders, analytics and payouts
 - **Storefront builder:** a public store page at `/store/<businessId>`, with WhatsApp ordering and PayPal subscriptions
-- **AI workforce and chat:** powered by Gemini 2.5 Flash, with a built-in fallback when no API key is set
+- **AI workforce and chat:** powered by Claude (Anthropic API), with a built-in fallback when no API key is set
 - **Plans and billing:** merchant subscription plans through PayPal
 - **Admin portal:** announcements, businesses, users, payouts and audit logs (founder account only)
 - **Founder Fund:** a public supporter page at `/fund`
@@ -16,7 +16,7 @@ NEX helps small online sellers run their business from one dashboard. A merchant
 - React 19, Vite 6, Tailwind CSS 4, React Router 7, Recharts
 - Express server (`server.ts`) that serves the API and the built app on port 3000
 - Firebase Authentication (email/password and Google) and Cloud Firestore
-- Google Gemini through `@google/genai`
+- Claude through the Anthropic SDK (`@anthropic-ai/sdk`)
 - PayPal Subscriptions REST API
 
 ## Project layout
@@ -48,7 +48,8 @@ npm run dev            # http://localhost:3000
 
 | Variable | Needed for |
 | --- | --- |
-| `GEMINI_API_KEY` | Real AI answers. Without it, the AI returns template text. |
+| `ANTHROPIC_API_KEY` | Real AI answers from Claude. Without it, the AI returns template text. |
+| `ANTHROPIC_MODEL` | Optional. Claude model id, default `claude-opus-5-5` (use `claude-sonnet-5-5` for lower cost). |
 | `APP_URL` | The app's public URL |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | Real PayPal calls. Without them, PayPal runs in demo mode and responses are marked `simulated`. |
 | `PAYPAL_WEBHOOK_ID` | Verifying that webhook events really come from PayPal |

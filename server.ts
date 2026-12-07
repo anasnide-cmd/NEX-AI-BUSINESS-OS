@@ -4,7 +4,7 @@ import express from 'express';
 import compression from 'compression';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI } from '@google/genai';
+import Anthropic from '@anthropic-ai/sdk';
 import { adminAuth } from './server/firebaseAdmin';
 import { registerSubscriptionRoutes } from './server/subscriptionRoutes';
 import { registerCheckoutRoutes } from './server/checkoutRoutes';
@@ -50,14 +50,45 @@ async function requireAuth(req: express.Request, res: express.Response, next: ex
   }
 }
 
-let aiInstance: GoogleGenAI | null = null;
-function getGenAI(): GoogleGenAI | null {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return null;
-  if (!aiInstance) {
-    aiInstance = new GoogleGenAI({ apiKey: key });
+// Claude (Anthropic API). The key stays on the server: set ANTHROPIC_API_KEY in the server's environment.
+// ANTHROPIC_MODEL is optional; it defaults to Claude Opus 5.5 (set it to claude-sonnet-5-5 for lower cost).
+const CLAUDE_MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
+// Models that accept server-side refusal fallbacks ("default" routes to a fitting fallback model).
+const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-1', 'claude-fable-5-2']);
+
+let claudeClient: Anthropic | null = null;
+function getClaude(): Anthropic | null {
+  if (!process.env.ANTHROPIC_API_KEY) return null;
+  if (!claudeClient) {
+    claudeClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   }
-  return aiInstance;
+  return claudeClient;
+}
+
+// Sends one prompt to Claude and returns its text, or '' if Claude is unavailable or declines.
+// Callers fall back to template text when this returns ''.
+async function askClaude(system: string, prompt: string, maxTokens = 4000): Promise<string> {
+  const client = getClaude();
+  if (!client) return '';
+  const useFallbacks = FALLBACK_MODELS.has(CLAUDE_MODEL);
+  const response = await client.beta.messages.create({
+    model: CLAUDE_MODEL,
+    max_tokens: maxTokens,
+    system,
+    messages: [{ role: 'user', content: prompt }],
+    // Business chat and briefings don't need deep reasoning; low effort keeps replies fast and cheap.
+    output_config: { effort: 'low' },
+    ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+  });
+  if (response.stop_reason === 'refusal') {
+    console.warn('Claude declined the request:', response.stop_details?.category ?? 'unknown');
+    return '';
+  }
+  return response.content
+    .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === 'text')
+    .map((block) => block.text)
+    .join('')
+    .trim();
 }
 
 // Turns the merchant's Knowledge Base documents into a prompt section, capped in size.
@@ -78,7 +109,7 @@ function buildKnowledgeSection(knowledge: unknown): string {
 // Shown at the top of every template answer so nobody mistakes it for real analysis.
 const FALLBACK_NOTICE = '> **The AI is unavailable right now**, so this is a general template, not an analysis of your business. Please try again in a few minutes for a tailored answer.\n\n';
 
-// Template answers for when the Gemini key is missing or the call fails.
+// Template answers for when the Claude key is missing or the call fails.
 function generateFallbackAgentResponse(agentId: string, agentName: string, prompt: string, context?: any): string {
   return FALLBACK_NOTICE + fallbackTemplate(agentId, agentName, prompt, context);
 }
@@ -231,18 +262,16 @@ async function startServer() {
     const taskPrompt = clip(req.body.taskPrompt, 4000);
     const systemInstruction = clip(req.body.systemInstruction, 2000);
     const tone = clip(req.body.tone, 200);
-    const temperature = typeof req.body.temperature === 'number' ? Math.min(1, Math.max(0, req.body.temperature)) : 0.7;
 
     if (!taskPrompt) {
       return res.status(400).json({ success: false, error: 'taskPrompt is required' });
     }
     if (!(await takeAiQuota(res))) return;
 
-    const ai = getGenAI();
     let responseText = '';
     let source = 'heuristic-engine';
 
-    if (ai) {
+    if (getClaude()) {
       try {
         const businessName = clip(context?.businessName, 120) || 'an e-commerce business';
         const fullSystemPrompt = [
@@ -255,21 +284,10 @@ async function startServer() {
           'Format responses with clear Markdown headings, bullet points, and actionable items.'
         ].filter(Boolean).join('\n\n');
 
-        const geminiResponse = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: taskPrompt,
-          config: {
-            systemInstruction: fullSystemPrompt,
-            temperature,
-          }
-        });
-
-        if (geminiResponse.text) {
-          responseText = geminiResponse.text;
-          source = 'gemini-2.5-flash';
-        }
+        responseText = await askClaude(fullSystemPrompt, taskPrompt);
+        if (responseText) source = CLAUDE_MODEL;
       } catch (err: any) {
-        console.warn('Gemini API call failed or quota reached, engaging intelligent fallback engine:', err?.message || err);
+        console.warn('Claude API call failed or quota reached, engaging fallback engine:', err?.message || err);
       }
     }
 
@@ -319,28 +337,16 @@ async function startServer() {
     const reports = await Promise.all(agents.map(async (agent) => {
       let output = '';
       let source = 'nex-agent-core';
-      const ai = getGenAI();
-
-      if (ai) {
+      if (getClaude()) {
         try {
-          const resp = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: agent.task,
-            config: {
-              systemInstruction: [
-                `You are the ${agent.name} for ${businessName}. Provide a crisp, structured operational briefing with 2-3 key findings and immediate action items. Keep under 250 words.`,
-                businessDescription ? `Business Context: ${businessDescription}` : '',
-                knowledgeSection
-              ].filter(Boolean).join('\n\n'),
-              temperature: 0.6
-            }
-          });
-          if (resp.text) {
-            output = resp.text;
-            source = 'gemini-2.5-flash';
-          }
-        } catch {
-          // fallback
+          output = await askClaude([
+            `You are the ${agent.name} for ${businessName}. Provide a crisp, structured operational briefing with 2-3 key findings and immediate action items. Keep under 250 words.`,
+            businessDescription ? `Business Context: ${businessDescription}` : '',
+            knowledgeSection
+          ].filter(Boolean).join('\n\n'), agent.task, 2000);
+          if (output) source = CLAUDE_MODEL;
+        } catch (err: any) {
+          console.warn(`Claude call for ${agent.name} failed:`, err?.message || err);
         }
       }
 
@@ -374,30 +380,20 @@ async function startServer() {
     }
     if (!(await takeAiQuota(res))) return;
 
-    const ai = getGenAI();
     let reply = '';
     let source = 'nex-agent-core';
 
-    if (ai) {
+    if (getClaude()) {
       try {
-        const resp = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: message,
-          config: {
-            systemInstruction: [
-              `You are NEX AI Workspace Orchestrator for ${clip(context?.businessName, 120) || 'the merchant'}. Assist with sales, inventory, storefront optimization, marketing campaigns, and customer support with clarity, precision, and actionable guidance.`,
-              context?.businessDescription ? `Business Context: ${clip(context.businessDescription, 2000)}` : '',
-              buildKnowledgeSection(context?.knowledge)
-            ].filter(Boolean).join('\n\n'),
-            temperature: 0.7
-          }
-        });
-        if (resp.text) {
-          reply = resp.text;
-          source = 'gemini-2.5-flash';
-        }
+        reply = await askClaude([
+          `You are NEX AI Workspace Orchestrator for ${clip(context?.businessName, 120) || 'the merchant'}. Assist with sales, inventory, storefront optimization, marketing campaigns, and customer support with clarity, precision, and actionable guidance.`,
+          context?.businessDescription ? `Business Context: ${clip(context.businessDescription, 2000)}` : '',
+          buildKnowledgeSection(context?.knowledge),
+          'Reply in the language the merchant writes in (for example Bahasa Melayu or English).'
+        ].filter(Boolean).join('\n\n'), message);
+        if (reply) source = CLAUDE_MODEL;
       } catch (err: any) {
-        console.warn('Gemini chat fallback engaged:', err?.message || err);
+        console.warn('Claude chat fallback engaged:', err?.message || err);
       }
     }
 
