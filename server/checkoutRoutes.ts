@@ -6,6 +6,7 @@ import { finalizeStorefrontOrder } from './orders';
 import { storefrontOrdersThisMonth } from './usage';
 import { limitsFor, atLimit } from '../src/constants/planLimits';
 import { findDeliveryChoice } from '../src/lib/shipping';
+import { todayKey } from '../src/lib/orders';
 
 /**
  * Storefront checkout with PayPal (PayPal balance or card). Prices always come from
@@ -160,7 +161,7 @@ export function registerCheckoutRoutes(app: express.Express) {
         paymentMethod: 'PayPal',
         paypalOrderId: pp.data.id,
         source: 'storefront',
-        date: new Date().toLocaleDateString(),
+        date: todayKey(),
         createdAt: FieldValue.serverTimestamp()
       });
 

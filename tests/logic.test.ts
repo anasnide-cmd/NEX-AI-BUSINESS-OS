@@ -140,3 +140,12 @@ test('WhatsApp links for customer numbers', () => {
   assert.equal(whatsappLink('+60 12 345 6789', 'Hi'), 'https://wa.me/60123456789?text=Hi');
   assert.equal(whatsappLink('123'), '');
 });
+
+test('plain dates are saved as sortable day keys and shown in Malaysian format', async () => {
+  const { todayKey, formatDayKey } = await import('../src/lib/orders');
+  // 20:00 UTC on 3 Dec is already 4 Dec in Kuala Lumpur.
+  assert.equal(todayKey(new Date('2026-12-03T20:00:00Z')), '2026-12-04');
+  assert.equal(formatDayKey('2026-12-04'), '4 Dec 2026');
+  assert.equal(formatDayKey('12/4/2026'), '12/4/2026');
+  assert.equal(formatDayKey(undefined), '-');
+});

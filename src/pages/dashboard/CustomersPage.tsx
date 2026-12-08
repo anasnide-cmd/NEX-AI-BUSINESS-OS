@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 import { runAutomationsFor } from '@/services/automations';
+import { todayKey, formatDayKey } from '@/lib/orders';
 
 export default function CustomersPage() {
   const { user, business } = useAuth();
@@ -55,7 +56,7 @@ export default function CustomersPage() {
         phone: formData.phone,
         orders: 0,
         spent: 0,
-        lastActive: new Date().toLocaleDateString(),
+        lastActive: todayKey(),
         createdAt: serverTimestamp()
       });
       // Runs in the background; automation errors never block saving the customer.
@@ -165,7 +166,7 @@ export default function CustomersPage() {
                     </td>
                     <td className="px-6 py-4 text-zinc-600 dark:text-zinc-300">{customer.orders || 0}</td>
                     <td className="px-6 py-4 text-zinc-600 dark:text-zinc-300">RM {customer.spent?.toFixed(2) || '0.00'}</td>
-                    <td className="px-6 py-4 text-zinc-500 dark:text-zinc-400">{customer.lastActive || '-'}</td>
+                    <td className="px-6 py-4 text-zinc-500 dark:text-zinc-400">{formatDayKey(customer.lastActive)}</td>
                     <td className="px-6 py-4 text-right">
                       <button className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white inline-flex items-center gap-1 text-xs font-medium">
                         View <ExternalLink className="w-3 h-3" />
