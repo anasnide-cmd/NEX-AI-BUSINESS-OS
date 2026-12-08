@@ -5,7 +5,14 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/services/firestore';
-import { salesReport, debtors, dayKey } from '@/lib/orders';
+import { salesReport, debtors, dayKey, orderDate, formatDayKey } from '@/lib/orders';
+
+// The oldest order a customer still owes on, as "4 Dec 2026". Uses the real order time, not the
+// stored date text, which older orders saved in the browser's own format.
+function oldestOrderDay(orders: any[]): string {
+  const times = orders.map(o => orderDate(o)?.getTime()).filter((t): t is number => typeof t === 'number');
+  return times.length ? formatDayKey(dayKey(new Date(Math.min(...times)))) : '';
+}
 
 const rm = (n: number) => `RM ${(Number(n) || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -175,7 +182,7 @@ export default function SalesReportsPage() {
           <ul className="divide-y divide-zinc-100">
             {owing.map(d => (
               <li key={d.key} className="flex justify-between px-4 py-2 text-sm">
-                <span className="text-zinc-900">{d.name} <span className="text-xs text-zinc-500">· {d.orders.length} order{d.orders.length === 1 ? '' : 's'}{d.orders[0]?.date ? `, oldest ${d.orders.map(o => o.date).filter(Boolean).sort()[0]}` : ''}</span></span>
+                <span className="text-zinc-900">{d.name} <span className="text-xs text-zinc-500">· {d.orders.length} order{d.orders.length === 1 ? '' : 's'}{oldestOrderDay(d.orders) ? `, oldest ${oldestOrderDay(d.orders)}` : ''}</span></span>
                 <span className="font-semibold text-red-700 tabular-nums">{rm(d.owed)}</span>
               </li>
             ))}

@@ -110,6 +110,31 @@ export function registerSeoRoutes(app: express.Express, distPath: string) {
   });
 
   let indexHtml: string | null = null;
+
+  // The landing page and Founder Fund page. Facebook and WhatsApp need a full image URL
+  // (https://...), not "/og-image.png", or the link preview shows no picture.
+  const pageMeta: Record<string, { title: string; description: string }> = {
+    '/': {
+      title: 'NEX | AI Business Operating System',
+      description: 'Run your online store with AI: products, orders, payments, sales reports and AI agents for sales, support, marketing and analysis, all in one place. Built for Malaysian merchants.'
+    },
+    '/fund': {
+      title: 'Support the Founder | NEX',
+      description: 'Help fund the servers and AI tools behind NEX, an independently built AI business platform for small merchants.'
+    }
+  };
+  app.get(Object.keys(pageMeta), (req, res, next) => {
+    try {
+      if (indexHtml === null) indexHtml = fs.readFileSync(path.join(distPath, 'index.html'), 'utf8');
+      const base = baseUrl(req);
+      const page = pageMeta[req.path] || pageMeta['/'];
+      res.set('Cache-Control', 'no-cache');
+      res.type('html').send(withMeta(indexHtml, { ...page, image: `${base}/og-image.png`, url: `${base}${req.path}` }));
+    } catch {
+      next();
+    }
+  });
+
   app.get('/store/:businessId', async (req, res, next) => {
     try {
       if (indexHtml === null) indexHtml = fs.readFileSync(path.join(distPath, 'index.html'), 'utf8');

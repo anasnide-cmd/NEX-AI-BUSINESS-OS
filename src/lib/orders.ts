@@ -181,6 +181,24 @@ export function dayKey(d: Date, timeZone = TZ): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
+/** Today's date as "2026-12-04" (Malaysia time), for plain date fields such as `date` and `lastActive`. */
+export function todayKey(now: Date = new Date()): string {
+  return dayKey(now);
+}
+
+/**
+ * Shows a stored day such as "2026-12-04" as "4 Dec 2026". Older records saved the browser's
+ * own date text (for example "12/4/2026"), which is shown as it is.
+ */
+export function formatDayKey(value: unknown): string {
+  const v = String(value ?? '').trim();
+  if (!v) return '-';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return v;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+  return d.toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 export function monthKey(d: Date, timeZone = TZ): string {
   return dayKey(d, timeZone).slice(0, 7);
 }

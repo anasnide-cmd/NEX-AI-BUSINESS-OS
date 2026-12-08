@@ -1,5 +1,6 @@
 import { FieldValue, Firestore } from 'firebase-admin/firestore';
 import { countStorefrontOrder } from './usage';
+import { todayKey } from '../src/lib/orders';
 
 export async function findOrderByPayPalOrderId(db: Firestore, paypalOrderId: string) {
   const snap = await db.collection('orders').where('paypalOrderId', '==', paypalOrderId).limit(1).get();
@@ -80,7 +81,7 @@ async function recordCustomer(db: Firestore, orderId: string) {
     await existing.docs[0].ref.update({
       orders: FieldValue.increment(1),
       spent: FieldValue.increment(total),
-      lastActive: new Date().toLocaleDateString()
+      lastActive: todayKey()
     });
   } else {
     await db.collection('customers').add({
@@ -92,7 +93,7 @@ async function recordCustomer(db: Firestore, orderId: string) {
       orders: 1,
       spent: total,
       source: 'storefront',
-      lastActive: new Date().toLocaleDateString(),
+      lastActive: todayKey(),
       createdAt: FieldValue.serverTimestamp()
     });
   }

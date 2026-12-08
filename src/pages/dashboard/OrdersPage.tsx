@@ -9,7 +9,7 @@ import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimest
 import { runAutomationsFor } from '@/services/automations';
 import {
   OrderLine, PaymentStatus, PAYMENT_STATUSES, orderLines, linesSummary, linesSubtotal,
-  paymentStatusOf, amountPaid, amountOwed, debtors, orderDate, customerName
+  paymentStatusOf, amountPaid, amountOwed, debtors, orderDate, customerName, todayKey
 } from '@/lib/orders';
 import { whatsappLink } from '@/lib/whatsapp';
 
@@ -169,7 +169,7 @@ export default function OrdersPage() {
         ...(formData.paymentStatus === 'Paid' ? { paidAt: new Date().toISOString() } : {}),
         notes: formData.notes.trim(),
         source: 'manual',
-        date: new Date().toLocaleDateString(),
+        date: todayKey(),
         createdAt: serverTimestamp()
       });
 

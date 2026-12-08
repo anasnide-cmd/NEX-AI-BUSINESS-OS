@@ -1,9 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
-import { collection, query, where, onSnapshot, doc, getDoc, setDoc, serverTimestamp, limit } from 'firebase/firestore';
-import { db } from '@/services/firestore';
 import { subscribeToAuthChanges } from '@/services/auth';
 import { FOUNDER_ADMIN_EMAIL } from '@/constants/admin';
+
+// Firestore is large (over 1 MB of code), so it loads only once someone is signed in. Visitors on
+// the landing page or a store link don't download it for the sign-in check.
+const loadFirestore = () => Promise.all([import('firebase/firestore'), import('@/services/firestore')])
+  .then(([fs, mod]) => ({ ...fs, db: mod.db }));
 
 export interface Business {
   id: string;
@@ -42,6 +45,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(currentUser);
       if (currentUser) {
         try {
+          const { doc, getDoc, setDoc, serverTimestamp, db } = await loadFirestore();
           const userDocRef = doc(db, 'users', currentUser.uid);
           const userSnap = await getDoc(userDocRef);
           // Only a verified sign-in to the founder's email counts (matches isAdmin() in firestore.rules).
@@ -84,27 +88,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user) return;
     
     setBusinessLoading(true);
-    const q = query(
-      collection(db, 'businesses'),
-      where('userId', '==', user.uid),
-      limit(1)
-    );
+    let cancelled = false;
+    let unsubscribeBusiness: (() => void) | null = null;
 
-    const unsubscribeBusiness = onSnapshot(q, (snapshot) => {
-      if (!snapshot.empty) {
-        const doc = snapshot.docs[0];
-        setBusiness({ id: doc.id, ...doc.data() } as Business);
-      } else {
+    loadFirestore().then(({ collection, query, where, limit, onSnapshot, db }) => {
+      if (cancelled) return;
+      const q = query(
+        collection(db, 'businesses'),
+        where('userId', '==', user.uid),
+        limit(1)
+      );
+
+      unsubscribeBusiness = onSnapshot(q, (snapshot) => {
+        if (!snapshot.empty) {
+          const doc = snapshot.docs[0];
+          setBusiness({ id: doc.id, ...doc.data() } as Business);
+        } else {
+          setBusiness(null);
+        }
+        setBusinessLoading(false);
+      }, (error) => {
+        console.error("Error fetching business:", error);
         setBusiness(null);
+        setBusinessLoading(false);
+      });
+    }).catch((error) => {
+      console.error("Could not load the database:", error);
+      if (!cancelled) {
+        setBusiness(null);
+        setBusinessLoading(false);
       }
-      setBusinessLoading(false);
-    }, (error) => {
-      console.error("Error fetching business:", error);
-      setBusiness(null);
-      setBusinessLoading(false);
     });
 
-    return () => unsubscribeBusiness();
+    return () => {
+      cancelled = true;
+      unsubscribeBusiness?.();
+    };
   }, [user]);
 
   return (
